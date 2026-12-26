@@ -1,0 +1,102 @@
+{
+ "name": "lumen-playout",
+ "productName": "Lumen Playout",
+ "version": "1.1.0",
+ "description": "Lumen Playout: canlı yayınlar için açık kaynak play-out programı",
+ "author": "Lumen Playout <lumenplayout@gmail.com>",
+ "private": true,
+ "main": "app/main.js",
+ "scripts": {
+  "start": "electron .",
+  "dist": "electron-builder --win nsis --x64 --publish never"
+ },
+ "devDependencies": {
+  "electron": "^45.8.2",
+  "electron-builder": "^26.18.0",
+  "playwright-core": "^1.66.1"
+ },
+ "build": {
+  "appId": "tv.lumen.playout",
+  "productName": "Lumen Playout",
+  "files": [
+   "app/**/*",
+   "LICENSE",
+   "!app/**/*.test.*"
+  ],
+  "directories": {
+   "buildResources": "build"
+  },
+  "electronLanguages": [
+   "tr",
+   "en-US"
+  ],
+  "win": {
+   "target": [
+    {
+     "target": "nsis",
+     "arch": [
+      "x64"
+     ]
+    }
+   ],
+   "icon": "build/icon.ico"
+  },
+  "nsis": {
+   "oneClick": true,
+   "perMachine": false,
+   "createDesktopShortcut": "always",
+   "createStartMenuShortcut": true,
+   "shortcutName": "Lumen Playout",
+   "runAfterFinish": true,
+   "installerLanguages": [
+    "tr_TR"
+   ],
+   "language": "1055",
+   "artifactName": "Lumen-Playout-1.1-Kurulum.${ext}",
+   "uninstallDisplayName": "Lumen Playout"
+  },
+  "publish": [
+   {
+    "provider": "github",
+    "owner": "oi6024",
+    "repo": "lumen-playout",
+    "releaseType": "release"
+   }
+  ],
+  "extraResources": [
+   {
+    "from": "vendor/casparcg",
+    "to": "motor",
+    "filter": [
+     "**/*"
+    ]
+   },
+   {
+    "from": "vendor/mediamtx",
+    "to": "aktarici",
+    "filter": [
+     "mediamtx.exe",
+     "LICENSE"
+    ]
+   },
+   {
+    "from": "LICENSE",
+    "to": "LICENSE.txt"
+   },
+   {
+    "from": "THIRD_PARTY.md",
+    "to": "THIRD_PARTY.md"
+   }
+  ],
+  "copyright": "Lumen Playout katkıcıları · GPLv3"
+ },
+ "dependencies": {
+  "electron-updater": "^6.8.11"
+ },
+ "license": "GPL-3.0-or-later",
+ "homepage": "https://github.com/oi6024/lumen-playout",
+ "repository": {
+  "type": "git",
+  "url": "https://github.com/oi6024/lumen-playout.git"
+ }
+}

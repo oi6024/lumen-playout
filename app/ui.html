@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Lumen Playout</title><link rel="stylesheet" href="ui.css"></head><body>
+<header>
+<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="5.5"/><circle cx="24" cy="24" r="5.5" fill="#d0101c"/></svg><h1>Lumen Playout</h1>
+<span id="hf" title="Listelerdeki dosyalar bulundukları yerde (masaüstü, disk ya da ağdaki server) duruyor mu, program bunu düzenli olarak kontrol eder">Dosyalar: <b id="hfv"></b></span><span id="hdl" title="Program birkaç saniyede bir DeckLink çıkışının çalıştığını kontrol eder.">DeckLink: <b id="hdv"></b></span><span id="hs" title="Yayındaki görüntünün sesi çıkışa ulaşıyor mu, program sürekli ölçer.">Ses: <b id="hsv"></b></span><button id="cfg">Ayarlar</button><button id="hlp">Nasıl kullanılır?</button><button id="abt">Hakkında</button><b id="clk" class="num" aria-label="Saat"></b>
+</header>
+
+<main>
+<section id="air" aria-label="Önizleme ve yayın">
+<div class="pan" id="pw" aria-label="Önizleme">
+<div class="ph" style="padding-left:24px"><i>Önizleme</i><span id="pwn">Boş</span><em id="pwSnd" hidden title="Bu dosyada ses kanalı yok">Ses yok</em></div>
+<div id="pwPic"><div id="vu2" role="img" aria-label="Önizleme ses seviyesi"><div><i></i><u></u></div><div><i></i><u></u></div></div><div class="mon" id="pwMon"><canvas id="pwCv" width="640" height="360"></canvas><em id="pwEm">Listeden bir görüntü seç</em></div></div>
+<div id="pwBody">
+<div id="pwV">
+<div class="tr" id="ptr" title="Konum: Tıkla ya da sürükle."><div class="in" id="prg"></div><div class="hd" id="phd"></div></div>
+<div class="tc num"><span>Konum <b id="ptp">–</b></span><span>In <b id="pti">–</b></span><span>Out <b id="pto">–</b></span><span>Süre <b id="ptd">–</b></span></div>
+<div class="row5">
+<button id="pwPlay"><svg class="ic bl" viewBox="0 0 20 20"><path id="pwPi" d="M5 3l12 7-12 7z"/></svg><b id="pwPl" style="font-weight:500">Oynat</b></button>
+<button id="pwIn"><svg class="ic" viewBox="0 0 20 20"><path d="M3 3h3v14H3zM8 10l9-6v12z"/></svg>In<span>I</span></button>
+<button id="pwOut"><svg class="ic" viewBox="0 0 20 20"><path d="M14 3h3v14h-3zM12 10L3 4v12z"/></svg>Out<span>O</span></button>
+<button id="pwLoop" class="lp" aria-pressed="false"><svg class="ic gr" viewBox="0 0 20 20"><path d="M6 4h8V1l5 4-5 4V6H6a3 3 0 0 0-3 3v1H1V9a5 5 0 0 1 5-5zm8 12H6v3l-5-4 5-4v3h8a3 3 0 0 0 3-3v-1h2v1a5 5 0 0 1-5 5z"/></svg>Loop</button>
+<button id="pwClr"><svg class="ic" viewBox="0 0 20 20"><path d="M4.5 3L10 8.5 15.5 3 17 4.5 11.5 10l5.5 5.5-1.5 1.5L10 11.5 4.5 17 3 15.5 8.5 10 3 4.5z"/></svg>Boşalt</button>
+</div>
+</div>
+<div id="pwF" hidden>
+<div class="zm"><label for="pzr">Yakınlaştır</label><input type="range" id="pzr" min="50" max="300" step="1" value="100"><output id="pzo" class="num">%100</output></div>
+<div class="tc"><span id="pfr">Fotoğraf</span><span>Ekranda sürükleyerek yerleştir</span></div>
+<div class="row5">
+<button id="pfFit"><svg class="ic" viewBox="0 0 20 20"><path d="M2 4h16v12H2zm2 2v8h12V6z"/><path d="M7 8h6v4H7z"/></svg>Sığdır</button>
+<button id="pfFill"><svg class="ic" viewBox="0 0 20 20"><path d="M2 4h16v12H2z"/></svg>Doldur</button>
+<button id="pfBlur" aria-pressed="false" title="Fotoğraf ekranı doldurmuyorsa kenarlar siyah yerine fotoğrafın bulanık hali olur"><svg class="ic" viewBox="0 0 20 20"><path d="M2 4h3v12H2zM15 4h3v12h-3z" opacity=".45"/><path d="M6 4h8v12H6z"/></svg>Bulanık kenar</button>
+<button id="pfKb" aria-pressed="false" title="Yayındayken fotoğraf çok yavaşça yakınlaşır"><svg class="ic" viewBox="0 0 20 20"><path d="M8 3a5 5 0 0 1 4 8l5 5-1.5 1.5-5-5A5 5 0 1 1 8 3zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM7 6h2v1.5h1.5v2H9V11H7V9.5H5.5v-2H7z"/></svg>Yavaş yakınlaş</button>
+<button id="pwClr2"><svg class="ic" viewBox="0 0 20 20"><path d="M4.5 3L10 8.5 15.5 3 17 4.5 11.5 10l5.5 5.5-1.5 1.5L10 11.5 4.5 17 3 15.5 8.5 10 3 4.5z"/></svg>Boşalt</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="mid">
+<button id="take"><svg class="ic" viewBox="0 0 20 20"><path d="M2 8.5h10V4l7 6-7 6v-4.5H2z"/></svg>Yayına ver<small id="tk">Önizlemedekini</small></button>
+<div class="lb">Geçiş</div>
+<div class="seg" id="trn" role="group" aria-label="Geçiş"><button data-v="cut" aria-pressed="true">Kesme</button><button data-v="mix" aria-pressed="false">Yumuşak</button></div>
+<p class="hint">Listede tıkladığın her şey önizlemeye gelir. Bu düğme ya da <b>Alt + Space</b> onu yayına verir.</p>
+</div>
+
+<div class="pan" id="pg2" aria-label="Yayın">
+<div class="ph" style="padding-left:24px"><i id="st">Boş</i><span id="nm"></span></div>
+<div id="pic"><div id="vu" role="img" aria-label="Ses seviyesi, sol ve sağ kanal"><div><i></i><u></u></div><div><i></i><u></u></div></div><div class="mon" id="liveMon"><canvas id="lvCv" width="640" height="360"></canvas><em id="lvEm" hidden></em><p id="alrt" hidden role="alert"></p></div></div>
+<div id="airBody">
+<div id="big"><div id="left" class="num"><span id="pos">00:00</span><span id="rem"></span></div><p id="nx"></p><button id="rt" hidden>Canlıya yetiş</button></div>
+<div class="bar"><div id="pr"></div></div>
+<div class="row4">
+<button id="pause"><svg class="ic am" viewBox="0 0 20 20"><path id="pi" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><b id="pl" style="font-weight:500">Duraklat</b></button>
+<button id="stop"><svg class="ic" viewBox="0 0 20 20"><path d="M4 4h12v12H4z"/></svg>Durdur</button>
+<button id="loop" class="lp" aria-pressed="false"><svg class="ic gr" viewBox="0 0 20 20"><path d="M6 4h8V1l5 4-5 4V6H6a3 3 0 0 0-3 3v1H1V9a5 5 0 0 1 5-5zm8 12H6v3l-5-4 5-4v3h8a3 3 0 0 0 3-3v-1h2v1a5 5 0 0 1-5 5z"/></svg>Loop</button>
+<button id="next"><svg class="ic bl" viewBox="0 0 20 20"><path d="M3 3l10 7-10 7zM14 3h3v14h-3z"/></svg>Sıradaki</button>
+</div>
+</div>
+</div>
+</section>
+
+<section id="lib" aria-label="Klasörler ve görüntüler">
+<div id="side"><div class="sh">Canlı yayınlar</div><button id="lvb" aria-pressed="false"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM4.2 4.2l1.4 1.4a6 6 0 0 0 0 8.8l-1.4 1.4a8 8 0 0 1 0-11.6zm11.6 0a8 8 0 0 1 0 11.6l-1.4-1.4a6 6 0 0 0 0-8.8z" fill="currentColor"/></svg>8 kutu<small id="lvn"></small></button><div id="sideh">Klasörler</div><div id="tabs"></div><button id="nf">+ Yeni klasör</button></div>
+<div id="box">
+<div id="act"><h2 id="fn"></h2><span id="cnt"></span><button id="add">Dosya ekle</button><button id="sub">+ Alt klasör</button><button id="rm">Listeden çıkar</button><button id="ren">Klasör adını değiştir</button><button id="del">Klasörü sil</button></div>
+<div class="g" id="hdr"><span></span><button data-s="n">Görüntü</button><button data-s="k">Tür</button><span class="rsc">Çözünürlük</span><span class="t io">In</span><span class="t io">Out</span><button class="t" data-s="d">Süre</button><span>Loop</span></div>
+<ul id="list"></ul><div id="feeds" hidden></div>
+</div>
+</section>
+<div id="foot"><div id="src" role="group" aria-label="Canlı kaynaklar"></div><div id="cpu" title="Bilgisayarın toplam işlemci kullanımı ve bunun içinde Lumen Playout’un payı"><span>CPU</span><b class="num" id="cv"></b><div class="bar"><div id="cb"></div></div><span class="me">Lumen Playout</span><b class="num me" id="cm"></b></div></div>
+</main>
+
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Geri al</button></div>
+
+<dialog id="pv" aria-labelledby="pn">
+<h2 id="pn"></h2>
+<div class="mon" id="pvMon"></div>
+<div id="vid">
+<div class="tr" id="tr"><div class="in" id="rg"></div><div class="hd" id="hd"></div></div>
+<div class="tc num"><span>In <b id="ti"></b></span><span>Konum <b id="tp"></b></span><span>Out <b id="to"></b></span></div>
+<div class="bt"><button id="pp">Oynat</button><button id="si">Buradan başlasın (I)</button><button id="so">Burada bitsin (O)</button><button id="rs">Sıfırla</button></div>
+</div>
+<div id="fot"><div class="zm"><label for="zr">Yakınlaştır</label><input type="range" id="zr" min="50" max="400" step="1" value="100"><output id="zo" class="num">%100</output></div>
+<div class="bt"><button id="zf">Sığdır</button><button id="zd">Doldur</button><button id="zs">Sıfırla</button></div><p class="sub" style="margin-top:10px">Fotoğrafı sürükleyerek yerleştir. Mavi çerçeve yayında görünecek alandır.</p></div>
+<p class="sub" style="margin-top:14px">Bu pencere sessizdir, miksere ses gitmez. Orijinal dosya değişmez.</p>
+<div class="bt"><button id="pc">Kapat</button><button class="red" id="pg">Yayına ver</button></div>
+</dialog>
+<dialog id="ay" aria-labelledby="ah"><h2 id="ah">Ayarlar</h2>
+<div class="row"><span>Tema</span><div class="seg" id="thm"><button data-v="dark" aria-pressed="true">Koyu</button><button data-v="light" aria-pressed="false">Açık</button></div></div>
+<div class="row"><span>Yazı boyutu</span><div class="seg" id="siz"><button data-v="n" aria-pressed="true">Normal</button><button data-v="l" aria-pressed="false">Büyük</button></div></div>
+<div class="row"><label for="dk">DeckLink çıkışı</label><select id="dk"><option value="1">1. çıkış</option><option value="2">2. çıkış</option><option value="3">3. çıkış</option><option value="4">4. çıkış</option></select><small>Görüntü ve ses bu çıkıştan SDI ile gider.</small></div>
+<div class="row"><label for="fmt">Yayın formatı</label><select id="fmt"></select><small>ATEM’deki ayarla aynı olmalı.</small></div>
+<div class="row"><span>Video bitince</span><div class="seg" id="end"><button data-v="next" aria-pressed="true">Sıradakine geç</button><button data-v="hold" aria-pressed="false">Son karede kal</button><button data-v="black" aria-pressed="false">Siyaha geç</button></div><small>Loop açık videolar dönmeye devam eder. Fotoğraflar sen değiştirene kadar kalır.</small></div>
+<div class="row"><span>Geri sayım uyarısı</span><div class="seg" id="wrn"><button data-v="5" aria-pressed="false">5 sn</button><button data-v="10" aria-pressed="true">10 sn</button><button data-v="20" aria-pressed="false">20 sn</button><button data-v="30" aria-pressed="false">30 sn</button></div><small>Kalan süre bu kadar saniye kala yanıp sönmeye başlar.</small></div>
+<div class="row"><span>Açılışta ekrana ne gitsin</span><div class="seg" id="stt"><button data-v="black" aria-pressed="true">Siyah</button><button data-v="bars" aria-pressed="false">Renk çubuğu</button></div><small>Program açıldığında, sen bir görüntü verene kadar.</small></div>
+<div class="row"><span>Kapatırken</span><label class="chk"><input type="checkbox" id="ask" checked>Onay sorulsun</label></div>
+<div class="row" id="upRow"><span>Güncellemeler</span><div class="upd"><p id="upS" aria-live="polite"></p><ul id="upN" hidden></ul><div class="bar" id="upB" hidden><div id="upP"></div></div><p id="upW" hidden></p><div class="ub"><button id="upC">Güncellemeleri denetle</button><button class="r" id="upD" hidden>İndir</button><button class="r" id="upL" hidden>Kapatırken kur</button><button class="red" id="upI" hidden>Şimdi kur ve yeniden başlat</button></div></div><small>Lumen Playout yeni sürüm olup olmadığına açılışta ve 6 saatte bir kendisi bakar. Senin onayın olmadan hiçbir şey indirmez, hiçbir şey kurmaz.</small></div><div class="bt"><button class="r" id="ak">Kapat</button></div></dialog>
+<dialog id="fdd" aria-labelledby="fdh"><h2 id="fdh">Canlı yayın</h2>
+<div class="mon" id="fdMon"><canvas id="fdCv" width="480" height="270"></canvas><em id="fdEm"></em></div>
+<div class="row"><label for="fn1">Ad</label><input type="text" id="fn1" maxlength="40" placeholder="Örneğin: Ajans Silivri"></div>
+<div class="row"><label for="fu1">Adres</label><input type="url" id="fu1" placeholder="rtmp://… ya da srt://…"><small>Ajansın verdiği adresi olduğu gibi yapıştır.</small></div>
+<div class="row"><span>Kararlılık</span><div class="seg" id="fm1"><button data-v="low">Düşük gecikme</button><button data-v="mid">Dengeli</button><button data-v="safe">Sağlam</button></div><small>Bağlantı takılıyorsa “Sağlam”ı seç. Birkaç saniye daha gecikmeli ama daha dayanıklıdır.</small></div>
+<div class="bt"><button id="fx">Kutuyu boşalt</button><button class="r" id="fc">Vazgeç</button><button class="red" id="fk">Kaydet</button></div></dialog>
+
+<dialog id="nk" class="help" aria-labelledby="nkh"><h2 id="nkh">Lumen Playout nasıl kullanılır?</h2>
+<div class="hb">
+<p>Lumen Playout, hazırladığın videoları, fotoğrafları ve ajans canlı yayınlarını yayına verir. Görüntü ve ses DeckLink kartından ATEM’e gider. Ekranın üst yarısında solda <b>Önizleme</b>, sağda <b>Yayın</b> vardır; alt yarısı hazırlık içindir. Listede tıkladığın şey önizlemeye gelir, istediğin an yayına verirsin.</p>
+<h3>1. Hazırlık</h3>
+<ul><li><b>Klasör aç:</b> Soldaki “+ Yeni klasör” ile her yayın ya da konu için bir klasör oluştur. Bir klasörün içine klasör açmak için “+ Alt klasör”e bas. Soldaki oka tıklayınca klasörün içindekiler açılır ya da kapanır; adını değiştirmek için klasöre çift tıkla.</li>
+<li><b>Alt klasörler</b> listenin en üstünde de görünür; çift tıklayınca içine girersin. Üst klasöre dönmek için listenin üstündeki klasör yoluna tıkla. Görüntüleri ya da klasörleri bir klasörün üstüne sürükleyip bırakırsan o klasörün içine taşınır. Bir klasörü en üste çıkarmak için soldaki “Klasörler” başlığına bırak.</li>
+<li><b>Görüntü ekle:</b> “Dosya ekle” düğmesiyle ya da dosyaları listeye sürükleyerek ekle. Dosyalar kopyalanmaz; masaüstünde, bilgisayardaki bir diskte ya da ağdaki bir server’da, bulundukları yerden oynatılır.</li>
+<li><b>Dosyalar:</b> Üstteki “Dosyalar” yazısı, listelerdeki bütün dosyaların yerinde olup olmadığını gösterir. Bir dosya silinmiş, taşınmış ya da server kapanmışsa kaç dosyanın bulunamadığını yazar; o dosyalar listede işaretlenir ve yayında atlanır.</li>
+<li><b>Sıra:</b> Satırları sürükleyerek ya da sütun başlıklarına tıklayarak sırala. Yayın bu sırayı izler.</li>
+<li><b>Ayrıntılı kesme:</b> Satıra çift tıkla. Açılan büyük pencerede başlangıcı (I) ve bitişi (O) belirle, fotoğrafı yakınlaştırıp kırp.</li></ul>
+<h3>2. Önizleme ve yayın</h3>
+<ul><li><b>Tıkla:</b> Listede tıkladığın görüntü soldaki önizleme ekranına gelir; video ise kendiliğinden oynamaya başlar. Önizleme sessizdir, yayına gitmez.</li>
+<li><b>Yayına ver:</b> Ortadaki büyük düğmeye ya da <b>Alt + Space</b>’e bas; önizlemedeki görüntü In noktasından başlayarak yayına gider. Geçiş türünü (Kesme ya da Yumuşak) düğmenin altından seç.</li>
+<li>Önizlemede videoyu oynatıp sarabilir, In/Out ve Loop’u ayarlayabilirsin. Soldaki ses göstergesi oynarken hareket ediyorsa dosyanın sesi var; sesi olmayan videoda başlığın yanında “Ses yok” yazar.</li>
+<li><b>Fotoğraf</b> önizlemeye gelince altta ölçekleme seçenekleri çıkar: Sığdır, Doldur, yakınlaştırma, Bulanık kenar (dar fotoğrafta kenarlar siyah yerine fotoğrafın bulanık haliyle dolar) ve Yavaş yakınlaş (yayındayken fotoğraf çok yavaşça büyür). Fotoğrafı ekranda sürükleyerek yerleştirebilirsin.</li>
+<li><b>Süre:</b> Yayın ekranının altında beyaz rakam videonun neresinde olduğunu, kırmızı rakam kalan süreyi gösterir. Son saniyelerde kırmızı rakam yanıp söner.</li>
+<li><b>Video bitince</b> klasördeki sıradaki görüntü kendiliğinden başlar (Ayarlar’dan değiştirilebilir). Fotoğraf, sen değiştirene kadar ekranda kalır.</li>
+<li><b>Yayın düğmeleri:</b> Duraklat, Durdur (başa döner), Loop, Sıradaki. Birden çok video seçiliyken Loop hepsine uygulanır.</li></ul>
+<h3>3. Canlı yayınlar</h3>
+<ul><li>“Canlı yayınlar · 8 kutu” bölümünde boş bir kutuya tıkla, ajansın verdiği <b>rtmp://</b> adresini yapıştır, kaydet.</li>
+<li>Kutunun üstündeki ışık yeşilse bağlantı var. Kutuya tıklayınca önizlemeye gelir; ortadaki düğme ya da Alt + Space ile yayına verirsin.</li>
+<li>Kullanmadığın kutuyu “Kapalı” yap; kapalı kutu bilgisayarı yormaz.</li></ul>
+<h3>Güncellemeler</h3>
+<ul><li>Lumen Playout yeni sürüm olup olmadığına kendisi bakar. Yeni sürüm varsa Ayarlar düğmesinin köşesinde mavi bir nokta çıkar.</li>
+<li>Ayarlar’daki “Güncellemeler” bölümünde ne değiştiğini okuyabilir, “İndir” ile indirip istediğin an kurabilirsin. İstersen “Güncellemeleri denetle” ile hemen bakabilirsin.</li>
+<li>Lumen Playout kendiliğinden hiçbir şey indirmez ve kurmaz. Yayın sürerken kurmaman için de uyarır.</li></ul>
+<h3>Kısayollar</h3>
+<ul><li><b>Alt + Space</b> önizlemedekini yayına ver · <b>Ctrl + tık</b> birden çok seç · <b>Shift + tık</b> aradakileri seç · <b>Ctrl + A</b> hepsini seç · <b>Delete</b> seçilenleri listeden çıkar · <b>Ctrl + C / V</b> kopyala, yapıştır · <b>Yukarı / Aşağı</b> seçimi değiştir</li></ul>
+<p class="sub">Listeden çıkarmak ya da klasör silmek dosyaların kendisine dokunmaz, sadece Lumen Playout’un listesinden kaldırır. Bildirimdeki “Geri al” ile geri alabilirsin.</p>
+</div>
+<div class="bt"><button class="r" id="nkc">Kapat</button></div></dialog>
+<dialog id="hk" aria-labelledby="hkh"><div class="about"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="5.5"/><circle cx="24" cy="24" r="5.5" fill="#d0101c"/></svg><div><h2 id="hkh">Lumen Playout</h2><p class="sub" id="hkv"></p></div></div>
+<p class="about-t">Gazeteciler üretti.<br>İstanbul-2026</p>
+<p class="about-l">Görüş ve önerileriniz için: <a href="mailto:lumenplayout@gmail.com">lumenplayout@gmail.com</a></p>
+<p class="about-l"><a href="https://github.com/oi6024/lumen-playout/issues" id="bug">Hata bildir</a> · <button class="lnk" id="lg">Kayıt dosyasını aç</button></p>
+<p class="about-s">Lumen Playout özgür yazılımdır, GNU GPLv3 lisansıyla dağıtılır. “Lumen Playout” adı ve logosu bu lisansın kapsamında değildir.<br>Kullanılan açık kaynak yazılımlar: CasparCG (GPLv3), FFmpeg (LGPL/GPL), MediaMTX (MIT), Electron (MIT), IBM Plex yazı tipleri (SIL OFL 1.1).</p>
+<div class="bt"><button class="r" id="hkc">Kapat</button></div></dialog>
+
+<script src="ui.js"></script></body></html>
