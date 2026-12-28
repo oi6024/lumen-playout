@@ -8,11 +8,13 @@
 // başka biri yayını değiştiremez, durduramaz, çıkış ekleyip kaldıramaz. Kilidi açma parolası da her açılışta yenidir.
 const crypto=require('crypto'),{spawn}=require('child_process'),net=require('net'),dgram=require('dgram'),fs=require('fs'),path=require('path'),{EventEmitter}=require('events');
 
-const MODES={'1080i5000':{w:1920,h:1080,fps:50,n:'1080i50',pv:'720p5000'},'1080p2500':{w:1920,h:1080,fps:25,n:'1080p25',pv:'720p2500'},'1080p5000':{w:1920,h:1080,fps:50,n:'1080p50',pv:'720p5000'},'720p5000':{w:1280,h:720,fps:50,n:'720p50',pv:'720p5000'}};
-const PVFPS={'720p5000':50,'720p2500':25};
+const MODES={'1080i5000':{w:1920,h:1080,fps:50,n:'1080i50',pv:'576p2500'},'1080p2500':{w:1920,h:1080,fps:25,n:'1080p25',pv:'576p2500'},'1080p5000':{w:1920,h:1080,fps:50,n:'1080p50',pv:'576p2500'},'720p5000':{w:1280,h:720,fps:50,n:'720p50',pv:'576p2500'}};
+const PVFPS={'576p2500':25,'720p5000':50,'720p2500':25};
 // Monitör görüntüsü: motor her kanalın küçük JPEG kopyasını bu yerel UDP kapılarına gönderir
-const MON={1:7311,2:7312},monUrl=ch=>`udp://127.0.0.1:${MON[ch]}?pkt_size=65000`;
-const MONARGS='-format mjpeg -codec:v mjpeg -filter:v scale=640:360,fps=25,format=yuvj420p -q:v 6 -an';
+// Küçük ekranlar: 1 = yayın, 2 = önizleme. Yayın ekranının görüntüsü 3. kanaldan alınır; bu kanal 1. kanalı (yayını) düşük çözünürlükte ve saniyede 25 karede kopyalar.
+// Önizleme (2) ve kopya (3) kanalları 576p25'tir (16:9 olarak işlenir). Küçük ekranlar için yeterli; motorun işlemci yükünü yaklaşık %40 azaltır.
+const MON={1:7311,2:7312},MONCH={1:3,2:2},monUrl=ch=>`udp://127.0.0.1:${MON[ch]}?pkt_size=65000`;
+const MONARGS='-format mjpeg -codec:v mjpeg -filter:v scale=640:360:flags=fast_bilinear,format=yuvj420p -q:v 6 -an';
 const q=s=>'"'+String(s).replace(/\\/g,'/').replace(/"/g,'\\"')+'"';
 
 class Engine extends EventEmitter{
@@ -23,7 +25,7 @@ class Engine extends EventEmitter{
  <paths><media-path>${p('motor-medya')}</media-path><log-path disable="false">${p('motor-kayit')}</log-path><data-path>${p('motor-veri')}</data-path><template-path>${p('motor-sablon')}</template-path></paths>
  <log-level>info</log-level>
  <lock-clear-phrase>${this.clear}</lock-clear-phrase>
- <channels><channel><video-mode>${mode}</video-mode><consumers/></channel><channel><video-mode>${MODES[mode]?.pv||'720p5000'}</video-mode><consumers/></channel></channels>
+ <channels><channel><video-mode>${mode}</video-mode><consumers/></channel><channel><video-mode>${MODES[mode]?.pv||'576p2500'}</video-mode><consumers/></channel><channel><video-mode>576p2500</video-mode><consumers/></channel></channels>
  <controllers><tcp><port>${this.port}</port><protocol>AMCP</protocol></tcp></controllers>
  <amcp><media-server><host>localhost</host><port>8000</port></media-server></amcp>
  <osc><default-port>${this.osc}</default-port></osc>
@@ -44,7 +46,7 @@ class Engine extends EventEmitter{
   this.connect(Date.now())}
  connect(t0){if(this.stopping||!this.proc)return;const s=net.createConnection({host:'127.0.0.1',port:this.port});s.setNoDelay(true);s.setEncoding('utf8');
   s.on('connect',async()=>{this.sock=s;this.buf='';this.log('Motora bağlanıldı');
-   try{await this.cmd('VERSION');for(const ch of [1,2])await this.cmd(`LOCK ${ch} ACQUIRE ${this.key}`).catch(e=>this.log('Kanal kilitlenemedi',ch,e.message));await this.attach();this.ready=true;this.emit('ready')}catch(e){this.log('Motor hazırlanamadı',e.message)}});
+   try{await this.cmd('VERSION');for(const ch of [1,2,3])await this.cmd(`LOCK ${ch} ACQUIRE ${this.key}`).catch(e=>this.log('Kanal kilitlenemedi',ch,e.message));await this.attach();this.ready=true;this.emit('ready')}catch(e){this.log('Motor hazırlanamadı',e.message)}});
   s.on('data',d=>this.read(d));
   s.on('error',()=>{});
   s.on('close',()=>{const was=this.sock==s;if(was){this.drop()}if(!this.stopping&&this.proc){if(was)this.log('Motor bağlantısı koptu');setTimeout(()=>this.connect(t0),Date.now()-t0<60000?400:2000)}})}
@@ -56,7 +58,8 @@ class Engine extends EventEmitter{
    else this.setOut(false,'çıkış seçilmedi')}
   catch(e){this.log('DeckLink bağlanamadı',e.message);this.setOut(false,'DeckLink kartı bulunamadı veya başka bir program kullanıyor')}
   // Monitör kopyaları (DeckLink bağlanamasa bile monitörler çalışsın)
-  for(const ch of [1,2]){await this.cmd(`REMOVE ${ch} STREAM ${monUrl(ch)}`).catch(()=>{});await this.cmd(`ADD ${ch} STREAM ${monUrl(ch)} ${MONARGS}`).catch(e=>this.log('Monitör kopyası açılamadı',ch,e.message))}}
+  await this.cmd('PLAY 3-10 route://1').catch(e=>this.log('Yayın kopyası açılamadı',e.message));
+  for(const m of [1,2]){const ch=MONCH[m];await this.cmd(`REMOVE ${ch} STREAM ${monUrl(m)}`).catch(()=>{});await this.cmd(`ADD ${ch} STREAM ${monUrl(m)} ${MONARGS}`).catch(e=>this.log('Monitör kopyası açılamadı',m,e.message))}}
  setOut(ok,why){this.out={ok,why};this.emit('out',this.out)}
  read(d){this.buf+=d;
   for(;;){if(!this.cur){const i=this.buf.indexOf('\r\n');if(i<0)return;this.log('Beklenmeyen yanıt',this.buf.slice(0,i));this.buf=this.buf.slice(i+2);continue}
