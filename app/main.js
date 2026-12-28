@@ -39,7 +39,7 @@ const toUi=(...a)=>{if(ui&&!ui.isDestroyed())ui.webContents.send(...a)};
 const ENGINE_DIR=process.env.LUMEN_ENGINE_DIR||path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'motor');
 const FFMPEG=process.env.LUMEN_FFMPEG||path.join(ENGINE_DIR,process.platform=='win32'?'ffmpeg.exe':'ffmpeg');
 const FFPROBE=process.env.LUMEN_FFPROBE||path.join(ENGINE_DIR,process.platform=='win32'?'ffprobe.exe':'ffprobe');
-const srv=new FeedServer({dir:process.env.LUMEN_MTX_DIR||path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'aktarici'),data:DATA,log});
+const srv=new FeedServer({dir:process.env.LUMEN_MTX_DIR||path.join(app.isPackaged?process.resourcesPath:path.join(__dirname,'..'),'aktarici'),data:DATA,log,ffmpeg:FFMPEG});
 const feeds=new Feeds({ffmpeg:FFMPEG,log,srv});feeds.load(read('canli.json',Array.isArray));
 let fT;feeds.on('save',()=>{clearTimeout(fT);fT=setTimeout(()=>write('canli.json',feeds.saved()),200)});
 feeds.on('change',v=>{toUi('feeds',v);if(pv?.c.k=='r'&&v.find(y=>y.id==pv.c.id)?.st!='ok'&&!v.find(y=>y.id==pv.c.id)?.on)pvClear();if(live?.k=='r'){const x=v.find(y=>y.id==live.id);const back=live.s=='lost'&&x?.st=='ok';if(back!=!!live.back){live.back=back;if(back)log('Canlı yayın geri geldi',live.n);status()}}});
@@ -313,7 +313,7 @@ else{
   const cpu=()=>os.cpus().reduce((a,c)=>{const s=Object.values(c.times).reduce((x,y)=>x+y,0);return[a[0]+s-c.times.idle,a[1]+s]},[0,0]);
   // Alttaki kutu: bilgisayarın toplam işlemci kullanımı ve bunun içinde Lumen Playout’un payı
   let p=cpu(),lp=null,cpuBusy=false;setInterval(async()=>{if(cpuBusy)return;cpuBusy=true;try{const c=cpu(),all=Math.round((c[0]-p[0])/Math.max(1,c[1]-p[1])*100);p=c;
-   const s=await procstat.cpuSeconds([process.pid,...app.getAppMetrics().map(m=>m.pid),eng.proc?.pid,srv.pid(),...feeds.pids()],log),t=Date.now();let mine=null;
+   const s=await procstat.cpuSeconds([process.pid,...app.getAppMetrics().map(m=>m.pid),eng.proc?.pid,srv.pid(),...srv.pids(),...feeds.pids()],log),t=Date.now();let mine=null;
    if(s!=null&&lp)mine=Math.max(0,Math.min(all,Math.round((s-lp.s)/((t-lp.t)/1000*os.cpus().length)*100)));lp=s!=null?{s,t}:null;toUi('cpu',{all,mine})}catch(e){log('CPU ölçümü',e.message)}cpuBusy=false},2000)});
  app.on('child-process-gone',(e,d)=>log('Alt süreç durdu',d));
  app.on('before-quit',()=>{quitting=true;procstat.stop();flush();feeds.stopAll();srv.stop();eng.stop()});

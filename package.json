@@ -1,7 +1,7 @@
 {
  "name": "lumen-playout",
  "productName": "Lumen Playout",
- "version": "1.1.0",
+ "version": "1.1.1",
  "description": "Lumen Playout: canlı yayınlar için açık kaynak play-out programı",
  "author": "Lumen Playout <lumenplayout@gmail.com>",
  "private": true,
@@ -52,7 +52,7 @@
     "tr_TR"
    ],
    "language": "1055",
-   "artifactName": "Lumen-Playout-1.1-Kurulum.${ext}",
+   "artifactName": "Lumen-Playout-1.1.1-Kurulum.${ext}",
    "uninstallDisplayName": "Lumen Playout"
   },
   "publish": [
