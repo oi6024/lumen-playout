@@ -25,7 +25,7 @@ class Engine extends EventEmitter{
  <paths><media-path>${p('motor-medya')}</media-path><log-path disable="false">${p('motor-kayit')}</log-path><data-path>${p('motor-veri')}</data-path><template-path>${p('motor-sablon')}</template-path></paths>
  <log-level>info</log-level>
  <lock-clear-phrase>${this.clear}</lock-clear-phrase>
- <channels><channel><video-mode>${mode}</video-mode><consumers/></channel><channel><video-mode>${MODES[mode]?.pv||'576p2500'}</video-mode><consumers/></channel><channel><video-mode>576p2500</video-mode><consumers/></channel></channels>
+ <channels><channel><video-mode>${mode}</video-mode><consumers>${this.consumersXml()}</consumers></channel><channel><video-mode>${MODES[mode]?.pv||'576p2500'}</video-mode><consumers/></channel><channel><video-mode>576p2500</video-mode><consumers/></channel></channels>
  <controllers><tcp><port>${this.port}</port><protocol>AMCP</protocol></tcp></controllers>
  <amcp><media-server><host>localhost</host><port>8000</port></media-server></amcp>
  <osc><default-port>${this.osc}</default-port></osc>
@@ -33,6 +33,13 @@ class Engine extends EventEmitter{
  <html><enable-gpu>false</enable-gpu></html>
 </configuration>
 `}
+ // Ekran kartından HDMI, NDI ve sistem sesi çıkışları motorun ayar dosyasında tanımlanır (yalnızca böyle dikey eşitleme açılabiliyor).
+ // Bunlar değişince motor yeniden başlatılır. DeckLink ise çalışırken eklenip çıkarılır.
+ consumersXml(){const o=this.output||{},x=t=>String(t).replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';');let r='';
+  if(o.hdmi?.on&&o.hdmi.idx!=null)r+=`<screen><device>${o.hdmi.idx+1}</device><windowed>false</windowed><borderless>true</borderless><interactive>false</interactive><vsync>true</vsync><always-on-top>true</always-on-top><stretch>uniform</stretch><aspect-ratio>16:9</aspect-ratio><name>Lumen Playout</name></screen>`;
+  if(o.hdmi?.on)r+=`<system-audio>${o.hdmi.audio?`<device-name>${x(o.hdmi.audio)}</device-name>`:''}</system-audio>`;
+  if(o.ndi?.on)r+=`<ndi><name>${x(o.ndi.name||'Lumen Playout')}</name><allow-fields>false</allow-fields></ndi>`;
+  return r}
  start(mode,output){this.mode=mode;this.output=output;this.stopping=false;this.key=crypto.randomBytes(18).toString('hex');this.clear=crypto.randomBytes(18).toString('hex');
   const cfg=path.join(this.data,'motor.config');fs.writeFileSync(cfg,this.config(mode));
   const exe=path.join(this.dir,process.platform=='win32'?'casparcg.exe':'casparcg');
@@ -52,10 +59,10 @@ class Engine extends EventEmitter{
   s.on('close',()=>{const was=this.sock==s;if(was){this.drop()}if(!this.stopping&&this.proc){if(was)this.log('Motor bağlantısı koptu');setTimeout(()=>this.connect(t0),Date.now()-t0<60000?400:2000)}})}
  drop(){this.ready=false;this.sock=null;const q=[...this.queue];this.queue=[];if(this.cur){q.unshift(this.cur);this.cur=null}for(const x of q)x.no(Error('motor bağlantısı yok'))}
  async attach(){this.setOut(false,'çıkış bağlanıyor');const o=this.output;
-  try{await this.cmd('REMOVE 1 DECKLINK '+(o.dev||1)).catch(()=>{});
-   if(o.kind=='decklink'){await this.cmd(`ADD 1 DECKLINK ${o.dev||1} EMBEDDED_AUDIO`);this.setOut(true,'')}
-   else if(o.raw){await this.cmd(o.raw);this.setOut(true,'')}
-   else this.setOut(false,'çıkış seçilmedi')}
+  try{for(const d of [1,2,3,4])if(d!=o.dl?.dev||!o.dl?.on)await this.cmd('REMOVE 1 DECKLINK '+d).catch(()=>{});await this.cmd('REMOVE 1 DECKLINK '+(o.dl?.dev||1)).catch(()=>{});
+   if(o.raw){await this.cmd(o.raw);this.setOut(true,'')}
+   else if(o.dl?.on){await this.cmd(`ADD 1 DECKLINK ${o.dl.dev||1} EMBEDDED_AUDIO`);this.setOut(true,'')}
+   else this.setOut(true,'')}
   catch(e){this.log('DeckLink bağlanamadı',e.message);this.setOut(false,'DeckLink kartı bulunamadı veya başka bir program kullanıyor')}
   // Monitör kopyaları (DeckLink bağlanamasa bile monitörler çalışsın)
   await this.cmd('PLAY 3-10 route://1').catch(e=>this.log('Yayın kopyası açılamadı',e.message));

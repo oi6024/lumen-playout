@@ -21,9 +21,15 @@ const desc=id=>kids(id).flatMap(k=>[k,...desc(k.id)]);
 const visF=()=>{const o=[];const w=(p,d)=>{for(const f of kids(p)){o.push([f,d]);if(f.open)w(f.id,d+1)}};w(null,0);return o};
 const go2=id=>{cur=id;fs=new Set([id]);dsel=null;one(null);ups(id).forEach(f=>f.open=true)};
 const fo=()=>F.find(f=>f.id==cur);
+// Arama: bütün klasörlerdeki görüntülerin adında arar (büyük-küçük harf ve Türkçe harf farkı gözetmez: “sukru” yazınca “Şükrü” bulunur)
+let q='',sf=null;const nrm=t=>String(t).toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const hits=()=>{const n=nrm(q);return F.flatMap(f=>f.c.filter(c=>nrm(c.n).includes(n)).map(c=>[c,f]))};
+const hitF=()=>{const n=nrm(q);return F.filter(f=>nrm(f.n).includes(n))};
+const path=f=>[...ups(f.id).reverse(),f].map(x=>x.n).join(' › ');
+const hl=t=>{const n=nrm(q),i=nrm(t).indexOf(n);return i<0||!n?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))};
 const fdc=id=>{const x=FD.find(y=>y.id==id);return x?.u?{...x,k:'r'}:null};
 const item=(id,k,f)=>k=='s'?SR.find(x=>x.id==id):k=='r'?fdc(id):F.find(x=>x.id==f)?.c.find(c=>c.id==id);
-const clip=()=>pane=='s'?SR.find(x=>x.id==srs):pane=='r'?fdc(srs):fo().c.find(c=>c.id==sel);
+const clip=()=>pane=='s'?SR.find(x=>x.id==srs):pane=='r'?fdc(srs):q?F.find(f=>f.id==sf)?.c.find(c=>c.id==sel):fo().c.find(c=>c.id==sel);
 const snap=()=>{const o=F.map(f=>[f,[...f.c],f.srt,f.p,f.open]),c=cur,x=sel;return()=>{F=o.map(([f,a,t,p,op])=>{f.c=a;f.srt=t;f.p=p;f.open=op;return f});cur=F.some(f=>f.id==c)?c:F[0].id;one(x);fs=new Set([cur]);save();all()}};
 const p2=n=>String(n).padStart(2,'0'),ms=s=>{s=Math.max(0,s);const h=Math.floor(s/3600);return(h?h+':':'')+p2(Math.floor(s/60)%60)+':'+p2(Math.floor(s%60))},tc=s=>{const f=Math.round(Math.max(0,s)*25);return ms(Math.floor(f/25))+':'+p2(f%25)};
 const toast=(s,u)=>{$('tt').textContent=s;back=u;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,7000)};
@@ -37,9 +43,13 @@ function tabs(){const lf=live?.f,inLive=f=>!f.open&&lf&&desc(f.id).some(x=>x.id=
  $('tabs').innerHTML=visF().map(([f,d])=>{const has=kids(f.id).length;return `<div class="tr2" style="--d:${d}"><button class="tw${has?'':' no'}" data-t="${f.id}" aria-expanded="${!!f.open}" aria-label="${esc(f.n)} klasörünü ${f.open?'kapat':'aç'}" tabindex="-1">${CHEV}</button><button data-f="${f.id}" draggable="true" aria-pressed="${f.id==cur&&pane!='r'}" class="${lf==f.id?'live':inLive(f)?'live2':''}${fs.has(f.id)&&pane!='r'?' also':''}"><span>${esc(f.n)}</span><small>${f.c.length}</small></button></div>`}).join('');
  $('fn').innerHTML=ups(cur).reverse().map(f=>`<button class="crumb" data-go="${f.id}">${esc(f.n)}</button><i>›</i>`).join('')+`<span>${esc(fo().n)}</span>`;$('del').textContent=fs.size>1?fs.size+' klasörü sil':'Klasörü sil'}
 function rsc(c){if(!c.r)return '<span class="rs num rsc"></span>';const M=MW(),off=c.k=='v'&&c.r!=M.w+'×'+M.h;return `<span class="rs num rsc${off?' off':''}"${off?` title="Yayın formatından (${M.w}×${M.h}) farklı, motor ölçekler"`:''}>${c.r}</span>`}
-function list(){const top=$('list').scrollTop;
+function list(){const top=$('list').scrollTop;$('box').classList.toggle('srch',!!q);$('sclr').hidden=!q;
+ if(q){const h=hits(),hf=hitF();$('fn').textContent=`“${q}” için ${h.length} görüntü${hf.length?', '+hf.length+' klasör':''}`;
+  $('list').innerHTML=hf.map(f=>`<li class="dir" tabindex="0" data-go="${f.id}" title="Klasörü açmak için tıkla"><div class="th">${DIR}</div><b>${hl(f.n)}<span class="pth">${esc(path(f))}</span></b><span>Klasör</span><span class="rsc"></span><span class="t io"></span><span class="t io"></span><span class="t num">${f.c.length} öğe</span><span></span></li>`).join('')+
+  h.map(([c,f])=>{const v=c.k=='v',m=gone(c),t=thumbs[c.p];return `<li class="${v?'':'foto'}" tabindex="0" data-c="${c.id}" data-sf="${f.id}"><div class="th">${t&&!m?`<img src="${t}" alt="" draggable="false">`:''}</div><b title="${esc(c.n)}">${hl(c.n)}${m?' <span class="bad">dosya bulunamadı</span>':''}<span class="pth">${esc(path(f))}</span></b><span>${v?'Video':'Fotoğraf'}</span>${rsc(c)}<span class="t io num">${v?ms(c.i):''}</span><span class="t io num">${v?ms(c.o):''}</span><span class="t num">${v?ms(c.o-c.i):''}</span>${v?`<button data-l aria-pressed="${!!c.l}" aria-label="Loop: ${esc(c.n)}" title="Loop">${LOOP}</button>`:'<span></span>'}</li>`}).join('')||`<li class="none">“${esc(q)}” adında bir görüntü ya da klasör bulunamadı.</li>`;
+  marks();return}
  const dirs=kids(cur).map(f=>`<li class="dir${dsel==f.id?' dsel':''}" tabindex="0" draggable="true" data-d="${f.id}" title="Açmak için çift tıkla, taşımak için sürükle"><div class="th">${DIR}</div><b>${esc(f.n)}</b><span>Klasör</span><span class="rsc"></span><span class="t io"></span><span class="t io"></span><span class="t num">${f.c.length+kids(f.id).length} öğe</span><span></span></li>`).join('');
- $('list').innerHTML=dirs+fo().c.map(c=>{const v=c.k=='v',m=gone(c),t=thumbs[c.p];return `<li class="${v?'':'foto'}" tabindex="0" draggable="true" data-c="${c.id}"><div class="th">${t&&!m?`<img src="${t}" alt="" draggable="false">`:''}</div><b title="${esc(c.n)}">${esc(c.n)}${m?' <span class="bad">dosya bulunamadı, atlanır</span>':''}</b><span>${v?'Video':'Fotoğraf'}</span>${rsc(c)}<span class="t io num">${v?ms(c.i):''}</span><span class="t io num">${v?ms(c.o):''}</span><span class="t num">${v?ms(c.o-c.i):''}</span>${v?`<button data-l aria-pressed="${!!c.l}" aria-label="Loop: ${esc(c.n)}" title="Loop">${LOOP}</button>`:'<span></span>'}</li>`}).join('')||(dirs?'':'<li class="none">Bu klasör boş. “Dosya ekle” ile görüntü, “+ Alt klasör” ile klasör ekleyebilirsin.</li>');
+ $('list').innerHTML=dirs+fo().c.map(c=>{const v=c.k=='v',m=gone(c),t=thumbs[c.p];return `<li class="${v?'':'foto'}" tabindex="0" draggable="true" data-c="${c.id}"><div class="th">${t&&!m?`<img src="${t}" alt="" draggable="false">`:''}</div><b title="${esc(c.n)}">${esc(c.n)}${m?' <span class="bad">dosya bulunamadı, atlanır</span>':''}</b><span>${v?'Video':'Fotoğraf'}</span>${rsc(c)}<span class="t io num">${v?ms(c.i):''}</span><span class="t io num">${v?ms(c.o):''}</span><span class="t num">${v?ms(c.o-c.i):''}</span>${v?`<button data-l aria-pressed="${!!c.l}" aria-label="Loop: ${esc(c.n)}" title="Loop">${LOOP}</button>`:'<span></span>'}</li>`}).join('')||(dirs?'':(set.nest?'<li class="none">Bu klasör boş. “Dosya ekle” ile görüntü, “+ Alt klasör” ile klasör ekleyebilirsin.</li>':'<li class="none">Bu klasör boş. “Dosya ekle” ile görüntü ekleyebilirsin.</li>'));
  $('list').scrollTop=top;marks()}
 const loopSel=()=>pane=='c'&&mk.size>1?fo().c.filter(c=>mk.has(c.id)&&c.k=='v'):[];
 function marks(){
@@ -55,7 +65,8 @@ function marks(){
 // --- Canlı yayın kutuları
 const CN={ok:['ok','Bağlı'],wait:['wait','Bağlanıyor'],bad:['bad','Bağlantı yok'],none:['bad','Bağlantı yok'],off:['off','Kapalı'],empty:['off','Kapalı']};
 const FB={};// kutuların son karesi
-function feeds(){$('lvn').textContent=FD.filter(x=>x.u&&x.on).length+' açık';const show=pane=='r';$('lvb').setAttribute('aria-pressed',show);
+let fvLast=null;const fvSend=()=>{const v=pane=='r'||$('fdd').open;if(v!==fvLast){fvLast=v;lumen.send('feedView',v)}};
+function feeds(){setTimeout(fvSend,0);$('lvn').textContent='8 kutu · '+FD.filter(x=>x.u&&x.on).length+' açık';const show=pane=='r';$('lvb').setAttribute('aria-pressed',show);
  for(const id of ['act','hdr','list'])$(id).hidden=show;$('feeds').hidden=!show;if(!show)return;
  $('feeds').innerHTML=FD.map(x=>{if(!x.u)return `<div class="fd empty" data-r="${x.id}"><button data-e>+ Canlı yayın ekle</button></div>`;const[sc,tx]=CN[x.on?x.st:'off']||CN.wait,ok=x.on&&x.st=='ok',oa=live?.id==x.id,inf=x.info||{};
   return `<div class="fd" data-r="${x.id}" tabindex="0"><div class="tp"><b title="${esc(x.u)}">${esc(x.n)}</b>${oa?`<span class="oa"><span class="dot${blink&&!still?' blink':''}"></span>Yayına veriliyor</span>`:''}<span class="cn ${sc}" title="Bağlantı: ${tx}"><i></i>${tx}</span></div>
@@ -74,7 +85,17 @@ let fbBusy={};
 lumen.on('feedThumb',async(id,b)=>{if(fbBusy[id])return;fbBusy[id]=1;try{const bm=await createImageBitmap(new Blob([b],{type:'image/jpeg'}));FB[id]?.close?.();FB[id]=bm;if(pane=='r'||ex?.id==id)drawFeed(id,bm)}catch{}fbBusy[id]=0});
 lumen.on('feedLv',o=>{if(pane!='r')return;document.querySelectorAll('.fd[data-r] .vm div').forEach(d=>{const x=FD.find(y=>y.id==d.closest('.fd').dataset.r);d.style.width=(x?.on&&x.st=='ok'?Math.round(Math.min(1,o[x.id]||0)*100):0)+'%'})});
 // Üstteki “Dosyalar” bilgisi: listelerdeki dosyaların kaçı bulunamıyor
-function files(){const a=[...new Set(F.flatMap(f=>f.c.map(c=>c.p)))],m=a.filter(p=>miss.has(p)).length;$('hfv').textContent=!a.length?'liste boş':!m?'hepsi yerinde':m==a.length?'hiçbirine ulaşılamıyor':m+' dosya bulunamadı';$('hfv').className=m?'warn':''}
+function mfPaint(){const m=F.flatMap(f=>f.c.filter(c=>gone(c)).map(c=>[c,f]));
+ $('mfp').innerHTML=m.length?`<h3>Bulunamayan dosyalar (${m.length})</h3><p class="mi">Bu dosyalar bulundukları yerde yok. Silinmiş, taşınmış ya da bulunduğu server kapalı olabilir. Yayına verilmeye çalışılırsa atlanırlar. Program birkaç saniyede bir yeniden bakar; dosya yerine gelince uyarı kendiliğinden kalkar.</p><ul>${m.map(([c,f])=>`<li><b title="${esc(c.n)}">${esc(c.n)}</b><small>Programdaki yeri: ${esc(path(f))}</small><small title="${esc(c.p)}">Dosyanın yeri: ${esc(c.p)}</small><button data-show="${c.id}" data-f="${f.id}">Göster</button></li>`).join('')}</ul>`
+  :`<h3>Bütün dosyalar yerinde</h3><p class="mi">Listelerdeki bütün dosyalara ulaşılabiliyor. Program bunu birkaç saniyede bir kontrol eder.</p>`}
+function mfPos(){const r=$('hf').getBoundingClientRect(),w=$('mfp').offsetWidth;$('mfp').style.top=(r.bottom+6)+'px';$('mfp').style.left=Math.max(12,Math.min(innerWidth-w-12,r.left+r.width/2-w/2))+'px'}
+function mfOpen(v){$('mfp').hidden=!v;$('hf').setAttribute('aria-expanded',v);if(v){mfPaint();mfPos()}}
+$('hf').onclick=e=>{e.stopPropagation();mfOpen($('mfp').hidden)};
+$('mfp').onclick=e=>{e.stopPropagation();const b=e.target.closest('[data-show]');if(!b)return;mfOpen(false);if(q)srClear();if(pane=='r'){pane='c';feeds()}go2(b.dataset.f);pane='c';all();pick(b.dataset.show);document.querySelector('#list .main')?.scrollIntoView({block:'nearest'})};
+addEventListener('click',e=>{if(!$('mfp').hidden&&!e.target.closest('#mfp'))mfOpen(false)});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('mfp').hidden){e.stopImmediatePropagation();mfOpen(false);$('hf').focus()}},true);
+addEventListener('resize',()=>{if(!$('mfp').hidden)mfPos()});
+function files(){if(!$('mfp').hidden)mfPaint();const a=[...new Set(F.flatMap(f=>f.c.map(c=>c.p)))],m=a.filter(p=>miss.has(p)).length;$('hfv').textContent=!a.length?'liste boş':!m?'hepsi yerinde':m==a.length?'hiçbirine ulaşılamıyor':m+' dosya bulunamadı';$('hfv').className=m?'warn':''}
 const all=()=>{tabs();list();feeds();air();pwPaint();files()};
 
 // --- Yayın
@@ -104,7 +125,7 @@ $('loop').onclick=()=>{const a=loopSel();
 
 // --- Monitörler: kareler yayın motorundan gelir (1: yayın, 2: önizleme)
 const MON={1:$('lvCv'),2:$('pwCv')},monAt={1:0,2:0},monBusy={1:0,2:0};let pwLocal=0;
-lumen.on('mon',async(ch,b)=>{if(monBusy[ch])return;monBusy[ch]=1;try{const bm=await createImageBitmap(new Blob([b],{type:'image/jpeg'}));monAt[ch]=performance.now();
+lumen.on('mon',async(ch,b)=>{if(monBusy[ch]||document.hidden){if(document.hidden)monAt[ch]=performance.now();return}monBusy[ch]=1;try{const bm=await createImageBitmap(new Blob([b],{type:'image/jpeg'}));monAt[ch]=performance.now();
  if(ch==2&&(!pw||pwBlocked()||performance.now()<pwLocal)){bm.close();return}drawTo(MON[ch],bm);bm.close()}catch{}finally{monBusy[ch]=0}});
 const blank=cv=>{const x=cv.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,cv.width,cv.height)};blank(MON[1]);blank(MON[2]);
 
@@ -122,7 +143,7 @@ function pwPaint(){const c=pwC();if(pw&&!c){pw=null}const has=!!pw,v=c?.k=='v',f
  if(f){const z=Z(c);$('pzr').value=Math.round(z.s*100);$('pzo').textContent='%'+Math.round(z.s*100);$('pfr').textContent='Fotoğraf'+(c.r?' · '+c.r:'');$('pfFit').setAttribute('aria-pressed',z.fit=='fit');$('pfFill').setAttribute('aria-pressed',z.fit=='fill');$('pfBlur').setAttribute('aria-pressed',z.bg=='blur');$('pfBlur').disabled=z.fit=='fill';$('pfKb').setAttribute('aria-pressed',!!z.kb)}
  const em=!has?'Listeden bir görüntü seç':gone(c)?'Bu dosya yerinde bulunamadı. Silinmiş, taşınmış ya da bulunduğu server kapalı olabilir.':c.k=='r'&&!okFeed(c)?(!c.on?'Kutu kapalı':c.st=='wait'?'Bağlanıyor…':'Ajans yayınına ulaşılamıyor'):'';
  $('pwEm').textContent=em;$('pwEm').hidden=!em;if(em)blank(MON[2]);
- for(const id of ['pwPlay','pwIn','pwOut','pwLoop'])$(id).disabled=!v||!!em;$('pwClr').disabled=$('pwClr2').disabled=!has;
+ for(const id of ['pwPlay','pwRw','pwIn','pwOut','pwLoop'])$(id).disabled=!v||!!em;$('pwClr').disabled=$('pwClr2').disabled=!has;
  const on=v&&pvS?.id==pw.id&&pvS.s=='play';
  $('pwLoop').setAttribute('aria-pressed',!!(v&&c.l));$('pwPl').textContent=on?'Duraklat':'Oynat';$('pwPi').setAttribute('d',on?'M4 3h4v14H4zM12 3h4v14h-4z':'M5 3l12 7-12 7z');$('pwPlay').classList.toggle('act',on);
  $('ptr').style.visibility=v?'visible':'hidden';const t=pT();
@@ -131,6 +152,7 @@ function pwPaint(){const c=pwC();if(pw&&!c){pw=null}const has=!!pw,v=c?.k=='v',f
 lumen.on('pvtick',x=>{pvS=x.pv;vuSet(vb2,lv2,pk2,pw&&!pwBlocked()?x.lv:[0,0]);const c=pwC();if(c?.k=='v')pwPaint()});
 const pwCut=w=>{const c=pwC();if(c?.k!='v')return;const t=pT();if(w=='i'){if(t<c.o-.2)c.i=t;else return toast('In noktası Out’tan önce olmalı.')}else{if(t>c.i+.2)c.o=Math.min(c.d,t);else return toast('Out noktası In’den sonra olmalı.')}save();list();pwPaint();air()};
 $('pwPlay').onclick=()=>lumen.send('pvCtl','toggle');
+$('pwRw').onclick=()=>{const c=pwC();if(c?.k!='v')return;if(pvS)pvS={...pvS,t:c.i};lumen.send('pvCtl','seek',c.i);pwPaint()};
 $('pwIn').onclick=()=>pwCut('i');$('pwOut').onclick=()=>pwCut('o');
 $('pwLoop').onclick=()=>{const c=pwC();if(c?.k!='v')return;c.l=!c.l;save();list();pwPaint();air()};
 $('pwClr').onclick=$('pwClr2').onclick=()=>{one(null);pwClear()};
@@ -164,7 +186,7 @@ $('pfKb').onclick=()=>{const c=pwC();Z(c).kb=!c.z.kb;pwPaint();save()};
 
 // --- Ortadaki düğme ve Alt+Space: önizlemedekini In noktasından yayına verir
 const ready=()=>!!pw&&!pwBlocked();
-function takeBtn(){$('take').disabled=!ready();$('tk').textContent=!pw?'Listeden bir görüntü seç':pwC()?.n||''}
+function takeBtn(){$('take').disabled=!ready();const c=pwC();$('tk').textContent=!pw?'Listeden bir görüntü seç':c?.n||'';const v=c?.k=='v';$('tkw').hidden=!v;if(v)$('tkw').textContent=c.i>0.05?'In noktasından ('+ms(c.i)+') başlar':'Baştan başlar'}
 function take(){if(!ready())return;send(pwC(),pw.f)}
 $('take').onclick=take;
 $('trn').onclick=e=>{const b=e.target.closest('button');if(b)put({trans:b.dataset.v})};
@@ -179,18 +201,19 @@ function vuSet(bars,L,P,x){const k=bars==vb?1:2,n=performance.now(),dt=Math.min(
 let quiet=0,lastTick=performance.now(),rawLv=[0,0];
 lumen.on('tick',t=>{if(t.t!=null)now=t.t;rawLv=t.lv||[0,0];vuSet(vb,lv,pk,rawLv);paint()});
 const hasSnd=()=>!!live&&live.s=='play'&&(live.k=='v'&&live.a!==false||live.k=='r');
-function checks(){const n=performance.now(),dt=Math.min(1,(n-lastTick)/1000);lastTick=n;
- const fm=MW().n,dl=health.dl;$('hdv').textContent=dl=='ok'?'bağlı, '+fm:dl=='wait'?'bağlanıyor':'yanıt vermiyor, yeniden bağlanıyor';$('hdv').className=dl=='ok'?'':dl=='wait'?'mute':'bad';$('hdl').title=health.why||'Program birkaç saniyede bir DeckLink çıkışının çalıştığını kontrol eder.';
+function checks(){const n=performance.now(),dt=Math.min(1,(n-lastTick)/1000);lastTick=n;fvSend();
+ const fm=MW().n,dl=health.dl,O=set.out||{},hs=health.outs||{};const on=[['dl','DeckLink'],['hdmi','HDMI'],['ndi','NDI']].filter(([k])=>O[k]?.on);
+ $('hdv').textContent=dl=='wait'?'bağlanıyor':dl=='bad'?(health.name?health.name+' yanıt vermiyor':'yanıt vermiyor, yeniden bağlanıyor'):on.map(([,n])=>n).join(', ')+', '+fm;$('hdv').className=dl=='ok'?'':dl=='wait'?'mute':'bad';$('hdl').title=health.why||'Program açık çıkışların çalıştığını birkaç saniyede bir kontrol eder.';
  const exp=hasSnd(),lvl=Math.max(...rawLv);quiet=exp&&lvl<.02?quiet+dt:0;const warn=quiet>=3;
  const t=!live?'yayın yok':!exp?(live.s!='play'?'durduruldu':live.k=='v'?'dosyada ses yok':live.k=='f'?'fotoğraf, ses yok':'bu görüntüde ses yok'):warn?'yayında ses yok':'geliyor';
  if($('hsv').textContent!=t){$('hsv').textContent=t;$('hsv').className=warn?'warn':exp?'':'mute'}
- const card=/DeckLink kartı/.test(health.why||'');
- const a=dl=='bad'?['bad',card?'DeckLink kartına bağlanılamadı. Başka bir yayın programı açıksa kapat; Blackmagic Desktop Video sürücüsünün kurulu olduğundan emin ol. Program yeniden bağlanmayı deniyor.':'DeckLink çıkışı yanıt vermiyor. Yayın gitmiyor olabilir. Program yeniden bağlanmayı deniyor; ATEM’deki görüntüyü kontrol et.']:warn?['warn',live.k=='r'?'Ajans yayınından 3 saniyedir ses gelmiyor. Ajansın sesi kesilmiş olabilir.':'Yayındaki videodan 3 saniyedir ses çıkmıyor. Dosyanın bu bölümü sessiz olabilir; sorun sürerse dosyayı kontrol et.']:null;
+ const card=/DeckLink kartı/.test(health.why||''),o=health.out;
+ const a=dl=='bad'&&o=='hdmi'?['bad','Ekran kartından HDMI çıkışı açılamadı. Seçili ekranın bağlı ve açık olduğundan emin ol; Ayarlar → Çıkışlar’dan kontrol et.']:dl=='bad'&&o=='ndi'?['bad',/Runtime/.test(health.why)?'NDI çıkışı açık ama bu bilgisayarda NDI Runtime kurulu değil. ndi.video adresinden indirip kurduktan sonra programı yeniden başlat.':'NDI çıkışı açılamadı. Ayarlar → Çıkışlar’dan kontrol et.']:dl=='bad'?['bad',card?'DeckLink kartına bağlanılamadı. Başka bir yayın programı açıksa kapat; Blackmagic Desktop Video sürücüsünün kurulu olduğundan emin ol. Program yeniden bağlanmayı deniyor.':'DeckLink çıkışı yanıt vermiyor. Yayın gitmiyor olabilir. Program yeniden bağlanmayı deniyor; ATEM’deki görüntüyü kontrol et.']:warn?['warn',live.k=='r'?'Ajans yayınından 3 saniyedir ses gelmiyor. Ajansın sesi kesilmiş olabilir.':'Yayındaki videodan 3 saniyedir ses çıkmıyor. Dosyanın bu bölümü sessiz olabilir; sorun sürerse dosyayı kontrol et.']:null;
  $('alrt').hidden=!a;if(a){$('alrt').className=a[0];$('alrt').textContent=a[1]}
  // Motordan 3 saniyedir kare gelmiyorsa yayın ekranında bilgi yazar
  const st=dl!='wait'&&n-monAt[1]>3000;$('lvEm').hidden=!st;if(st){$('lvEm').textContent='Yayın motorundan görüntü gelmiyor';blank(MON[1])}}
 setInterval(checks,250);
-lumen.on('health',h=>{health=h;if(h.dl=='ok'&&$('alrt').classList.contains('bad'))toast('DeckLink çıkışı yeniden bağlandı.');checks()});
+lumen.on('health',h=>{const was=health;health=h;if(h.dl=='ok'&&was.dl=='bad'&&$('alrt').classList.contains('bad'))toast((was.name||'Çıkış')+' yeniden çalışıyor.');checks();if($('ay').open&&!document.querySelector('#ay .sp[data-p=out]').hidden)outPaint()});
 lumen.on('cpu',({all:c,mine:m})=>{$('cv').textContent='%'+c;$('cb').style.width=c+'%';$('cpu').classList.toggle('hot',c>=80);$('cm').textContent=m==null?'–':'%'+m;$('cpu').title=`Bilgisayarın toplam işlemci kullanımı %${c}`+(m==null?'':`, bunun %${m}’i Lumen Playout`)});
 lumen.on('toast',s=>toast(s));
 lumen.on('missing',m=>{miss=new Set(m);list();files();pwPaint();if(pw&&pw.k!='r'&&pw.k!='s'){const c=pwC();if(c&&!gone(c)&&!pvS)lumen.send('pvSet',{id:c.id,f:pw.f})}});
@@ -201,17 +224,17 @@ setInterval(()=>{const b=Date.now()%1000<500;if(b==blink)return;blink=b;document
 // --- Renk çubuğu ve Siyah
 $('src').innerHTML=SR.map(x=>`<button data-r="${x.id}"><span class="th">${x.id=='s1'?`<span class="bars">${BARS.map(c=>`<i style="background:${c}"></i>`).join('')}</span>`:''}</span>${x.n}</button>`).join('');
 $('src').onclick=e=>{const b=e.target.closest('button');if(b){pane='s';srs=b.dataset.r;marks();pwSet(clip())}};
-$('lvb').onclick=()=>{pane='r';srs=srs&&FD.some(x=>x.id==srs)?srs:FD[0].id;tabs();feeds();marks()};
+$('lvb').onclick=()=>{if(q)srClear();pane='r';srs=srs&&FD.some(x=>x.id==srs)?srs:FD[0].id;tabs();feeds();marks()};
 // Kutunun görüntüsü sürekli yenilendiği için seçim, tıklama bitmeden, fareye basıldığı anda yapılır
 $('feeds').onpointerdown=e=>{if(e.button||e.target.closest('button'))return;const d=e.target.closest('[data-r]');if(!d)return;const x=fdc(d.dataset.r);if(!x)return;pane='r';srs=x.id;pwSet(x)};
 $('feeds').onclick=e=>{const d=e.target.closest('[data-r]');if(!d)return;const x=FD.find(y=>y.id==d.dataset.r);pane='r';srs=x.id;
  if(e.target.closest('[data-e]'))return edit(x);
  if(e.target.closest('[data-o]')){if(live?.id==x.id&&x.on)return toast('Yayındaki canlı yayın kapatılamaz. Önce başka bir görüntüye geç.');lumen.send('feedOn',x.id,!x.on);return}
  marks()};
-let ex=null;function edit(x){if(live?.id==x.id)return toast('Yayındaki canlı yayın değiştirilemez. Önce başka bir görüntüye geç.');ex=x;$('fn1').value=x.n||'';$('fu1').value=x.u||'';$('fm1').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==(x.m||'mid')));$('fx').hidden=!x.u;fdPaint();$('fdd').showModal();$(x.u?'fn1':'fu1').focus()}
+let ex=null;function edit(x){if(live?.id==x.id)return toast('Yayındaki canlı yayın değiştirilemez. Önce başka bir görüntüye geç.');ex=x;$('fn1').value=x.n||'';$('fu1').value=x.u||'';$('fm1').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==(x.m||'mid')));$('fx').hidden=!x.u;fdPaint();$('fdd').showModal();fvSend();$(x.u?'fn1':'fu1').focus()}
 function fdPaint(){if(!ex)return;const x=FD.find(y=>y.id==ex.id)||ex,ok=x.u&&x.on&&x.st=='ok';const m=ok?'':!x.u?'Adresi kaydedip kutuyu açınca görüntü burada görünür':!x.on?'Kutu kapalı':x.st=='wait'?'Bağlanıyor…':'Ajans yayınına ulaşılamıyor';$('fdEm').textContent=m;$('fdEm').hidden=!m;if(!ok)blank($('fdCv'));else if(FB[x.id])drawTo($('fdCv'),FB[x.id])}
 $('fm1').onclick=e=>{const b=e.target.closest('button');if(b)$('fm1').querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y==b))};
-$('fc').onclick=()=>$('fdd').close();$('fdd').onclose=()=>{ex=null};
+$('fc').onclick=()=>$('fdd').close();$('fdd').onclose=()=>{ex=null;fvSend()};
 $('fk').onclick=()=>{const u=$('fu1').value.trim();if(u&&!/^(rtmps?|srt):\/\/\S+$/i.test(u)){toast('Adres rtmp://, rtmps:// ya da srt:// ile başlamalı.');return}const nw=!ex.u&&u,id=ex.id;
  lumen.send('feedEdit',id,{n:$('fn1').value,u,m:$('fm1').querySelector('[aria-pressed=true]')?.dataset.v||'mid'});$('fdd').close();if(nw)setTimeout(()=>lumen.send('feedOn',id,true),50)};
 $('fx').onclick=()=>{if(pw?.k=='r'&&pw.id==ex.id)pwClear();lumen.send('feedEdit',ex.id,{n:'',u:'',m:'mid'});$('fdd').close()};
@@ -247,8 +270,12 @@ $('pv').onclose=()=>{clearInterval(pt);if(pv?.m){pv.m.pause();pv.m.removeAttribu
 const pick=id=>{one(id);marks();pwSet(clip())};
 const range=id=>{const a=fo().c.map(c=>c.id),i=a.indexOf(anc),j=a.indexOf(id);mk=new Set(a.slice(Math.min(i<0?j:i,j),Math.max(i,j)+1));sel=id;marks();pwSet(clip())};
 const toggle=id=>{if(mk.has(id)&&mk.size>1){mk.delete(id);if(sel==id)sel=[...mk].pop()}else{mk.add(id);sel=anc=id}marks();pwSet(clip())};
-$('side').addEventListener('pointerdown',e=>{if(e.target.closest('#lvb'))return;if(pane=='r'){pane='f';feeds()}pane='f';marks()});$('box').addEventListener('pointerdown',e=>{if(pane=='r')return;pane='c';marks()});
-$('list').onclick=e=>{const d=e.target.closest('li[data-d]');if(d){pane='c';dsel=d.dataset.d;one(null);document.querySelectorAll('#list li.dir').forEach(x=>x.classList.toggle('dsel',x==d));marks();return}
+$('side').addEventListener('pointerdown',e=>{if(e.target.closest('#lvb,#dvb'))return;if(pane=='r'){pane='f';feeds()}pane='f';marks()});$('box').addEventListener('pointerdown',e=>{if(pane=='r')return;pane='c';marks()});
+$('list').onclick=e=>{if(q){const g=e.target.closest('li[data-go]');if(g){const id=g.dataset.go;srClear();go2(id);all();return}
+  const l=e.target.closest('li[data-c]');if(!l)return;const f=F.find(x=>x.id==l.dataset.sf),c=f?.c.find(x=>x.id==l.dataset.c);if(!c)return;
+  if(e.target.closest('[data-l]')){c.l=!c.l;save();list();air();pwPaint();return}
+  pane='c';sf=f.id;one(c.id);marks();pwSet(c,f.id);return}
+ const d=e.target.closest('li[data-d]');if(d){pane='c';dsel=d.dataset.d;one(null);document.querySelectorAll('#list li.dir').forEach(x=>x.classList.toggle('dsel',x==d));marks();return}
  dsel=null;document.querySelector('#list li.dsel')?.classList.remove('dsel');const l=e.target.closest('li[data-c]');if(!l)return;const id=l.dataset.c,c=fo().c.find(c=>c.id==id);
  if(e.target.closest('[data-l]')){c.l=!c.l;save();list();air();pwPaint();return}
  if(e.shiftKey)return range(id);
@@ -259,11 +286,11 @@ $('hdr').onclick=e=>{const k=e.target.closest('[data-s]')?.dataset.s;if(!k)retur
 // Mac'te Ctrl + tık sağ tık sayılır; listede ve klasörlerde çoklu seçim olarak çalışsın
 $('list').oncontextmenu=e=>{const l=e.target.closest('li[data-c]');if(!l||!e.ctrlKey)return;e.preventDefault();pane='c';toggle(l.dataset.c)};
 $('tabs').oncontextmenu=e=>{const b=e.target.closest('button[data-f]');if(!b||!e.ctrlKey)return;e.preventDefault();if(pane=='r'){pane='f';feeds()}pane='f';const id=b.dataset.f,t=new Set(fs);if(t.has(id)&&t.size>1){t.delete(id);if(cur==id)go2([...t].pop())}else{t.add(id);go2(id)}fs=t;all()};
-$('list').ondblclick=e=>{const d=e.target.closest('li[data-d]');if(d){go2(d.dataset.d);all();return}const l=e.target.closest('li[data-c]');if(l&&!e.ctrlKey&&!e.shiftKey&&!e.target.closest('button')){pick(l.dataset.c);open(clip())}};
+$('list').ondblclick=e=>{if(q){const l=e.target.closest('li[data-c]');if(l&&!e.target.closest('button')){const c=clip();if(c)open(c,sf)}return}const d=e.target.closest('li[data-d]');if(d){go2(d.dataset.d);all();return}const l=e.target.closest('li[data-c]');if(l&&!e.ctrlKey&&!e.shiftKey&&!e.target.closest('button')){pick(l.dataset.c);open(clip())}};
 let drag=null,dragF=null;
 const clearDrop=()=>{document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));$('sideh').classList.remove('dz','drop')};
 // Klasör taşıma: bir klasörü başka bir klasörün üstüne bırakınca onun içine girer; “Klasörler” başlığına bırakınca en üste çıkar
-function moveF(id,to){const f=F.find(x=>x.id==id);to=to||null;if(!f||(f.p||null)==to)return;
+function moveF(id,to){const f=F.find(x=>x.id==id);to=to||null;if(!f||(f.p||null)==to)return;if(to&&!set.nest)return toast('Klasör içinde klasör kapalı. Ayarlar → Genel’den açabilirsin.');
  if(to==id||desc(id).some(x=>x.id==to))return toast('Bir klasör kendi içine taşınamaz.');
  const u=snap(),T=F.find(x=>x.id==to);f.p=to;if(T)T.open=true;save();all();toast('“'+f.n+'” '+(T?'“'+T.n+'” klasörünün içine':'en üste')+' taşındı.',u)}
 $('tabs').ondragstart=e=>{const b=e.target.closest('button[data-f]');if(!b)return;dragF=b.dataset.f;drag=null;e.dataTransfer.setData('text/plain','x');$('sideh').classList.add('dz')};
@@ -284,14 +311,15 @@ $('list').ondrop=e=>{if(isFile(e))return;e.preventDefault();e.stopPropagation();
  const mv=f.c.filter(c=>g.has(c.id)),re=f.c.filter(c=>!g.has(c.id)),j=re.findIndex(c=>c.id==to);re.splice(j<0?re.length:j,0,...mv);f.c=re;f.srt=null;clearDrop();save();list();air()};
 const name=f=>{const b=document.querySelector(`[data-f="${f.id}"]`);if(!b)return;const i=document.createElement('input');i.value=f.n;i.maxLength=30;i.setAttribute('aria-label','Klasör adı');b.replaceWith(i);i.focus();i.select();let done;
  const end=k=>{if(done)return;done=1;if(k&&i.value.trim())f.n=i.value.trim();save();tabs()};i.onblur=()=>end(1);i.onkeydown=e=>{e.stopPropagation();if(e.key=='Enter')end(1);if(e.key=='Escape')end(0)}};
-$('tabs').onclick=e=>{const tw=e.target.closest('[data-t]');if(tw){const f=F.find(x=>x.id==tw.dataset.t);f.open=!f.open;save();tabs();return}const b=e.target.closest('button[data-f]');if(!b)return;if(pane=='r'){pane='f';feeds()}
+$('tabs').onclick=e=>{const tw=e.target.closest('[data-t]');if(tw){const f=F.find(x=>x.id==tw.dataset.t);f.open=!f.open;save();tabs();return}const b=e.target.closest('button[data-f]');if(!b)return;if(q){q='';sf=null;$('srch').value=''}if(pane=='r'){pane='f';feeds()}
  const id=b.dataset.f;
  if(e.ctrlKey||e.metaKey){const t=new Set(fs);if(t.has(id)&&t.size>1){t.delete(id);if(cur==id)go2([...t].pop())}else{t.add(id);go2(id)}fs=t;return all()}
  if(e.shiftKey){const a=visF().map(([f])=>f.id),i=a.indexOf(cur),j=a.indexOf(id);fs=new Set(a.slice(Math.min(i,j),Math.max(i,j)+1));return all()}
  go2(id);all();if(e.detail==2)name(fo())};
 $('ren').onclick=()=>name(fo());
 $('fn').onclick=e=>{const b=e.target.closest('[data-go]');if(b){go2(b.dataset.go);all()}};
-$('sub').onclick=()=>{const f={id:uid('f'),n:'Yeni klasör',p:cur,open:false,c:[]};fo().open=true;F.push(f);save();tabs();list();name(f)};
+function nestUi(){$('sub').hidden=!set.nest;list()}
+$('sub').onclick=()=>{if(!set.nest)return;const f={id:uid('f'),n:'Yeni klasör',p:cur,open:false,c:[]};fo().open=true;F.push(f);save();tabs();list();name(f)};
 $('nf').onclick=()=>{const f={id:uid('f'),n:'Yeni klasör',p:null,open:false,c:[]};F.push(f);go2(f.id);save();all();name(f)};
 // Klasör silinince içindeki alt klasörler de silinir (Geri al ile hepsi geri gelir)
 function delF(ids=fs){const g=F.filter(f=>ids.has(f.id));if(!g.length)return;const out=new Set(g.flatMap(f=>[f,...desc(f.id)]).map(f=>f.id));
@@ -333,16 +361,48 @@ let fillBusy=false;async function fill2(){if(fillBusy)return;fillBusy=true;let n
 
 // --- Ayarlar
 const segs={thm:'theme',siz:'size',trn:'trans',end:'end',wrn:'warn',stt:'start'},DEF={theme:'dark',size:'n',trans:'cut',end:'next',warn:10,start:'black'};
-function fillSet(){$('fmt').innerHTML=MD.map(m=>`<option value="${m.k}"${m.k==set.mode?' selected':''}>${m.n}</option>`).join('');$('dk').value=String(set.dev||1);$('ask').checked=set.ask!==false;
+function fillSet(){$('fmt').innerHTML=MD.map(m=>`<option value="${m.k}"${m.k==set.mode?' selected':''}>${m.n}</option>`).join('');$('ask').checked=set.ask!==false;$('nst').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.v=='on')==!!set.nest));
  for(const[id,k]of Object.entries(segs))$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(set[k]??DEF[k])==b.dataset.v))}
 $('hlp').onclick=()=>{$('nk').showModal();$('nk').querySelector('.hb').scrollTop=0};$('nkc').onclick=()=>$('nk').close();
 const VER='Sürüm '+I.ver.replace(/\.0$/,'');
 $('abt').onclick=()=>{$('hkv').textContent=VER;$('hk').showModal()};$('hkc').onclick=()=>$('hk').close();$('lg').onclick=()=>lumen.send('logs');
-$('cfg').onclick=()=>{fillSet();upPaint();$('ay').showModal()};$('ak').onclick=()=>$('ay').close();
-const put=async s=>{set=await lumen.call('settings',s);theme();fillSet();list();air()};
+$('cfg').onclick=()=>{fillSet();upPaint();{const tab=$('cfg').classList.contains('has')?'upd':'gen';$('stabs').querySelectorAll('[role=tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.p==tab));document.querySelectorAll('#ay .sp').forEach(p=>p.hidden=p.dataset.p!=tab)}$('ay').showModal();outLoad(false)};
+$('stabs').onclick=e=>{const b=e.target.closest('[role=tab]');if(!b)return;$('stabs').querySelectorAll('[role=tab]').forEach(x=>x.setAttribute('aria-selected',x==b));document.querySelectorAll('#ay .sp').forEach(p=>p.hidden=p.dataset.p!=b.dataset.p);if(b.dataset.p=='out')outLoad(false)};$('ak').onclick=()=>$('ay').close();
+const put=async s=>{set=await lumen.call('settings',s);theme();fillSet();list();air();checks()};
 for(const[id,k]of Object.entries(segs))if(id!='trn')$(id).onclick=e=>{const b=e.target.closest('button');if(b)put({[k]:k=='warn'?+b.dataset.v:b.dataset.v})};
-$('dk').onchange=e=>put({dev:+e.target.value});$('ask').onchange=e=>put({ask:e.target.checked});
+$('nst').onclick=e=>{const b=e.target.closest('button');if(!b)return;put({nest:b.dataset.v=='on'}).then(()=>{nestUi();toast(set.nest?'Klasör içinde klasör açıldı.':'Klasör içinde klasör kapatıldı. Var olan alt klasörlerin yerinde.')})};$('ask').onchange=e=>put({ask:e.target.checked});
 $('fmt').onchange=async e=>{const v=e.target.value;if(live&&!confirm('Yayın formatını değiştirmek motoru yeniden başlatır ve yayın birkaç saniye kesilir. Devam edilsin mi?')){fillSet();return}put({mode:v});toast('Yayın formatı değişti, motor yeniden başlıyor. Görüntü birkaç saniye kesilebilir.')};
+
+// --- Çıkışlar: DeckLink, ekran kartından HDMI, NDI. HDMI ve NDI değişince motor yeniden başlar (2–3 saniye kesinti)
+let OD=null;const SN={ok:'Çalışıyor',bad:'Yanıt vermiyor',wait:'Bağlanıyor',off:'Kapalı',nort:'NDI Runtime yok'};
+async function outLoad(rescan){try{OD=await lumen.call('outs',!!rescan)}catch{OD=OD||{screens:[],audio:[],ndi:false}}outPaint()}
+const OUTDEF=[['dl','DeckLink kartı','Görüntü ve ses SDI ya da HDMI ile karttan gider. En kararlı yol.'],['hdmi','Ekran kartından HDMI','Ek kart gerekmez: Bilgisayarın ikinci ekran çıkışını ATEM’e ya da miksere bağla. En iyi sonuç için Windows’ta o ekranın yenileme hızını 50 Hz yap. Zamanlama DeckLink kadar kusursuz olmayabilir.'],['ndi','NDI (ağ üzerinden)','Görüntü kablo yerine ağdan gider. Aynı ağdaki vMix, OBS ya da NDI destekli cihazlar bu adla görür.']];
+function outPaint(){if(!$('ay').open)return;const O=set.out,hs=health.outs||{},D=OD||{screens:[],audio:[],ndi:false};
+ $('outs').innerHTML=OUTDEF.map(([k,n,d],i)=>{const o=O[k],st=o.on?(hs[k]||'wait'):'off';let od='';
+  if(k=='dl')od=`<span class="lbl">Kart çıkışı</span><select data-dev>${[1,2,3,4].map(v=>`<option value="${v}"${v==o.dev?' selected':''}>${v}. DeckLink çıkışı</option>`).join('')}</select>`;
+  if(k=='hdmi')od=`<span class="lbl">Ekran</span><select data-scr><option value="">Ekran seç</option>${D.screens.map(x=>`<option value="${x.idx}"${x.idx===o.idx?' selected':''}${x.main?' disabled':''}>${esc(x.name)}${x.main?' · Lumen Playout bu ekranda açık':''}</option>`).join('')}</select><span class="lbl">Ses</span><select data-aud><option value="">Windows’un varsayılan ses çıkışı</option>${D.audio.map(a=>`<option${a==o.audio?' selected':''}>${esc(a)}</option>`).join('')}</select>`;
+  if(k=='ndi')od=`<span class="lbl">Ağdaki adı</span><input type="text" data-nm value="${esc(o.name||'Lumen Playout')}" maxlength="40">`;
+  const warn=k=='ndi'&&!D.ndi?'<p class="warnline">Bu bilgisayarda NDI Runtime kurulu değil. Ücretsiz olarak <button class="lnk" data-ndi>ndi.video</button> adresinden indirip kurduktan sonra “Cihazları yeniden tara”ya bas.</p>':k=='hdmi'&&o.on&&o.idx==null?'<p class="warnline">Görüntünün gideceği ekranı seç.</p>':k=='hdmi'&&D.screens.length<2?'<p class="warnline">Bilgisayarda tek ekran görünüyor. HDMI çıkışı için ikinci bir ekran (ya da ATEM) bağla ve “Cihazları yeniden tara”ya bas.</p>':'';
+  return `<div class="oc${o.on?'':' off'}" data-k="${k}"><label class="chk"><input type="checkbox" data-on${o.on?' checked':''}><b>${n}</b></label><span class="st ${st=='nort'?'bad':st}"><i></i>${SN[st]}</span><span></span><div class="od">${od}</div>${warn}<small>${d}</small></div>`}).join('');
+ $('otst').disabled=!!live&&live.k!='s'}
+const restartAsk=()=>!live||live.k=='s'||confirm('Bu değişiklik yayın motorunu yeniden başlatır. Bütün çıkışlarda görüntü 2–3 saniye kesilir. Devam edilsin mi?');
+async function outSet(k,v){const O=set.out,nw={...O[k],...v};if(k!='dl'&&!restartAsk()){outPaint();return}
+ await put({out:{[k]:nw}});if(k!='dl')toast('Çıkışlar değişti, yayın motoru yeniden başlıyor. Görüntü birkaç saniye kesilebilir.');outPaint()}
+$('outs').onclick=e=>{const c=e.target.closest('.oc');if(!c)return;const k=c.dataset.k,o=set.out[k];
+ if(e.target.closest('[data-ndi]')){lumen.send('openNdi');return}
+ if(e.target.matches('[data-on]')){const v=e.target.checked;
+  if(!v&&['dl','hdmi','ndi'].filter(x=>set.out[x].on).length==1){e.target.checked=true;return toast('En az bir çıkış açık olmalı; yoksa görüntü hiçbir yere gitmez.')}
+  if(k=='dl'&&live&&live.k!='s'&&!confirm(v?'DeckLink çıkışı açılsın mı? Yayın bu çıkıştan da gitmeye başlar.':'Yayın şu an DeckLink’ten gidiyor. Kapatılırsa oraya görüntü gitmez. Devam edilsin mi?')){e.target.checked=!v;return}
+  if(k=='hdmi'&&v&&o.idx==null){const s=(OD?.screens||[]).find(x=>!x.main);if(!s){e.target.checked=false;return toast('HDMI çıkışı için ikinci bir ekran bağlı olmalı.')}outSet(k,{on:true,idx:s.idx});return}
+  if(k=='ndi'&&v&&!OD?.ndi){e.target.checked=false;return toast('Önce NDI Runtime’ı kurman gerekiyor.')}
+  outSet(k,{on:v});return}};
+$('outs').onchange=e=>{const c=e.target.closest('.oc');if(!c)return;const k=c.dataset.k;
+ if(e.target.matches('[data-dev]'))outSet('dl',{dev:+e.target.value});
+ if(e.target.matches('[data-scr]')){const v=e.target.value;outSet('hdmi',{idx:v===''?null:+v,on:v!==''&&set.out.hdmi.on})}
+ if(e.target.matches('[data-aud]'))outSet('hdmi',{audio:e.target.value});
+ if(e.target.matches('[data-nm]'))outSet('ndi',{name:e.target.value.trim()||'Lumen Playout'})};
+$('rsc1').onclick=async()=>{await outLoad(true);toast('Cihazlar tarandı.')};
+$('otst').onclick=async()=>{if(await lumen.call('outTest'))toast('Bütün açık çıkışlara 5 saniye renk çubuğu gidiyor. ATEM’de görüyorsan bağlantı doğru.');else toast('Yayın sürerken deneme yapılamaz.')};
 
 // --- Güncellemeler: açılışta ve 6 saatte bir kendiliğinden denetlenir; indirme ve kurma yalnızca düğmeyle
 let up={st:'idle'};
@@ -360,13 +420,20 @@ $('upC').onclick=()=>upCall('check');$('upD').onclick=()=>upCall('download');$('
 $('upI').onclick=()=>{if(live?.s=='play'&&!confirm('Yayın kesilecek ve program birkaç saniyeliğine kapanacak. Şimdi kurulsun mu?'))return;upCall('install')};
 upCall('state');
 
+function srClear(){q='';sf=null;$('srch').value='';one(null);list()}
+$('srch').oninput=e=>{q=e.target.value.trim();if(pane=='r'){pane='c';feeds()}if(!q){srClear();tabs();return}pane='c';sf=null;one(null);list()};
+$('srch').onkeydown=e=>{if(e.key=='Escape'){e.preventDefault();srClear();$('srch').blur()}
+ if((e.key=='ArrowDown'||e.key=='Enter')&&q){e.preventDefault();const l=document.querySelector('#list li[data-c]');if(l){l.click();l.focus()}}};
+$('sclr').onclick=()=>{srClear();$('srch').focus()};
 // --- Klavye
 addEventListener('keydown',e=>{
  if(e.altKey&&e.code=='Space'){e.preventDefault();if(!I.keys&&!e.repeat)doAir();return}
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()=='f'&&!dlgOpen()){e.preventDefault();$('srch').focus();$('srch').select();return}
  if(e.target.matches('input,select,textarea')||dlgOpen())return;const k=e.key.toLowerCase();
  if(pv){if(pv.c.k=='v'){if(k=='i'||k=='ı')cut('i');if(k=='o')cut('o');if(k=='arrowleft'||k=='arrowright'){e.preventDefault();jump(pv.m.currentTime+(k=='arrowleft'?-1:1)*(e.shiftKey?1:.04))}}return}
  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&pwC()?.k=='v'&&!pwBlocked()){if(k=='i'||k=='ı'){pwCut('i');return}if(k=='o'){pwCut('o');return}}
  if((pane=='s'||pane=='r')&&k!='v')return;
+ if(q){if(k=='escape'){srClear();return}if(k=='arrowdown'||k=='arrowup'){e.preventDefault();const a=[...document.querySelectorAll('#list li[data-c]')],i=a.findIndex(l=>l.dataset.c==sel),n=a[Math.max(0,Math.min(a.length-1,i+(k=='arrowdown'?1:-1)))];if(n){n.click();n.scrollIntoView({block:'nearest'})}}return}
  if((e.ctrlKey||e.metaKey)&&!e.altKey&&'acv'.includes(k)){e.preventDefault();if(e.repeat)return;
   if(k=='c')copy();if(k=='v')paste();
   if(k=='a'){if(pane=='f'){fs=new Set(F.map(f=>f.id));tabs()}else{mk=new Set(fo().c.map(c=>c.id));sel??=fo().c[0]?.id}marks()}return}
@@ -379,7 +446,7 @@ const clk=()=>$('clk').textContent=new Date().toLocaleTimeString('tr-TR');clk();
 
 // --- Açılış
 if(I.pv){const x=I.pv,c=item(x.id,x.k,x.f);if(c)pw={id:x.id,k:x.k,f:x.f,ok:okFeed(c)}}
-fillSet();all();save();setTimeout(fill2,2500);setInterval(fill2,60000);
+fillSet();nestUi();all();save();setTimeout(fill2,2500);setInterval(fill2,60000);
 if(!I.keys)toast('Alt+Space başka bir programda da tanımlı. Lumen Playout penceresi öndeyken çalışır.');
 // Dar ya da kısa ekranda alttaki bölüm en az 360 piksel kalır, sayfa aşağı kayar
 {const fit=()=>{document.querySelector('main').style.minHeight=($('air').offsetHeight+Math.min(360,innerHeight-140)+$('foot').offsetHeight)+'px'};new ResizeObserver(fit).observe($('air'));addEventListener('resize',fit);fit()}

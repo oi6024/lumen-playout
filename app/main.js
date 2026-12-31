@@ -27,7 +27,13 @@ function read(n,ok){for(const f of [n,n+'.yedek'])try{const j=JSON.parse(fs.read
 function write(n,j){const f=file(n),t=f+'.tmp';try{const h=fs.openSync(t,'w');fs.writeSync(h,JSON.stringify(j));fs.fsyncSync(h);fs.closeSync(h);if(fs.existsSync(f))fs.copyFileSync(f,f+'.yedek');fs.renameSync(t,f);return true}catch(e){log('Kaydedilemedi',n,e);toUi('toast','Klasörler kaydedilemedi: '+e.message);return false}}
 const goodLib=j=>Array.isArray(j?.folders)&&j.folders.length&&j.folders.every(f=>f.id&&Array.isArray(f.c));
 let lib=read('klasorler.json',goodLib)||{v:1,folders:[{id:'f1',n:'Genel',c:[]}]};
-let set={theme:'dark',size:'n',ask:true,preview:true,mode:'1080i5000',dev:1,trans:'cut',end:'next',warn:10,start:'black',...(read('ayarlar.json',j=>j&&typeof j=='object')||{})};
+let set={theme:'dark',size:'n',ask:true,mode:'1080i5000',dev:1,trans:'cut',end:'next',warn:10,start:'black',...(read('ayarlar.json',j=>j&&typeof j=='object')||{})};
+delete set.preview;
+// Çıkışlar (1.2): eski sürümdeki DeckLink seçimi korunur
+{const o=set.out&&typeof set.out=='object'?set.out:{};set.out={dl:{on:true,dev:set.dev||1,...o.dl},hdmi:{on:false,idx:null,audio:'',...o.hdmi},ndi:{on:false,name:'Lumen Playout',...o.ndi}};
+ if(!set.out.dl.on&&!set.out.hdmi.on&&!set.out.ndi.on)set.out.dl.on=true}
+// Klasör içinde klasör: yeni kurulumda kapalı; 1.1'de alt klasör açmış olanlarda açık kalır
+if(typeof set.nest!='boolean')set.nest=lib.folders.some(f=>f.p);
 if(!MODES[set.mode])set.mode='1080i5000';
 let thumbs=read('resimler.json',j=>j&&typeof j=='object')||{};
 let libT,thT;const flush=()=>{if(libT){clearTimeout(libT);libT=null;write('klasorler.json',lib)}if(thT){clearTimeout(thT);thT=null;write('resimler.json',thumbs)}};
@@ -49,7 +55,11 @@ const feedClip=id=>{const x=feeds.get(id);return x&&x.u?{id:x.id,k:'r',n:x.n,u:f
 
 // --- Yayın motoru
 const eng=new Engine({dir:ENGINE_DIR,data:DATA,log});
-const output=()=>process.env.LUMEN_TEST_OUT?{raw:process.env.LUMEN_TEST_OUT}:{kind:'decklink',dev:set.dev||1};
+// Motorun çıkışları. NDI, NDI Runtime kurulu değilse eklenmez (motor onu bulamazsa hata verir).
+const NDI_DLL='Processing.NDI.Lib.x64.dll';
+function ndiDir(){if(process.platform!='win32')return null;for(const v of ['NDI_RUNTIME_DIR_V6','NDI_RUNTIME_DIR_V5']){const d=process.env[v];if(d&&fs.existsSync(path.join(d,NDI_DLL)))return d}return fs.existsSync(path.join(ENGINE_DIR,NDI_DLL))?ENGINE_DIR:null}
+const ndiOk=()=>!!ndiDir()||!!process.env.LUMEN_TEST_NDI;
+const output=()=>{const o=set.out,b={dl:{...o.dl},hdmi:{...o.hdmi},ndi:{...o.ndi,on:o.ndi.on&&ndiOk()}};if(process.env.LUMEN_TEST_OUT)b.raw=process.env.LUMEN_TEST_OUT;return b};
 // Kare birimleri: 1. kanal yayın formatının, 2. kanal önizleme formatının kare hızıyla sayılır
 const fps=(ch=1)=>ch==2?PVFPS[MODES[set.mode].pv]||50:MODES[set.mode].fps,fr=(s,ch=1)=>Math.max(0,Math.round(s*fps(ch)));
 const BARS=path.join(DATA,'renk-cubugu.png');
@@ -85,7 +95,7 @@ function play(c,f,at=null,st='play'){if(!c)return;
  const want=++seq;bad.delete(c.p);
  return serial(async()=>{if(want!=seq)return;
   bg=null;bgArmed=false;plan.key=null;
-  try{await eng.cmd('PLAY 1-10 '+clipCmd(c,at));if(st!='play'&&c.k=='v')await eng.cmd('PAUSE 1-10');for(const k of kbCmds(c,1))await eng.cmd(k).catch(()=>{})}
+  try{playAt={t:Date.now(),from:at??c.i??0,pre:fgNow};fgNow={};await eng.cmd('PLAY 1-10 '+clipCmd(c,at));if(st!='play'&&c.k=='v')await eng.cmd('PAUSE 1-10');for(const k of kbCmds(c,1))await eng.cmd(k).catch(()=>{})}
   catch(e){log('Oynatılamadı',c.p||c.id,e.message);if(c.p)bad.add(c.p);toUi('toast',eng.ready?`“${c.n}” oynatılamadı, yayına girmedi.`:'Yayın motoru hazır değil, birkaç saniye sonra tekrar dene.');plan();return}
   seen(live?.src);live={tok:want,src:pathOf(c),id:c.id,f:c.k=='s'||c.k=='r'?null:f,m:c.m,n:c.n,k:c.k,lab:c.lab,p:c.p,a:c.a,i:c.i||0,o:c.o||0,d:c.d||0,l:!!c.l,s:st,z:c.z,since:Date.now()};
   lastT=at??live.i;rt={t:-1,t0:0,at:Date.now(),base:null};bg=null;bgArmed=false;plan.key=null;log('Yayında',c.n);status();
@@ -124,8 +134,14 @@ function same(path,c,clip){if(!c)return false;const want=c.src??pathOf(c);if(!wa
  if(c.k=='v'&&clip&&clip[1]>0){const dur=(c.o>=c.d-.02?c.d:c.o)-(c.i||0);if(Math.abs(clip[1]-dur)<.08&&Math.abs(clip[0]-(c.i||0))<.08){if(warned!=path){warned=path;log('Motor dosya yolunu farklı bildirdi',path,'beklenen',want)}return true}}
  return false}
 // Motor yeni görüntüyü gerçekten başlatana kadar bekler (en çok 3 sn); sıradaki ancak bundan sonra yüklenir
+let playAt={t:0,from:0,pre:{}};
+// Aynı dosya yeniden yayına verildiğinde motordan eski kopyanın bildirimi gelebilir; yeni kopya doğrulanmadan sıradaki yüklenmez
+function fresh(g){const p=playAt.pre||{};if(!p.path||p.path!=g.path)return true;
+ if(String(p.clip)!=String(g.clip))return true;
+ if(p.time!=null&&g.time<p.time-.2)return true;
+ return g.time<=playAt.from+(Date.now()-playAt.t)/1000+.3}
 function waitFg(c,video){const t0=Date.now();return new Promise(ok=>{const f=()=>{const g=fgNow;
- if(same(g.path,c,g.clip)&&(!video||(g.clip&&g.clip[1]>0&&g.time!=null&&g.time>=g.clip[0]-.01&&g.time<g.clip[0]+g.clip[1]&&g.fl!==0))){const w=pathOf(c);if(g.path&&w&&loose(g.path)!=loose(w)&&norm(g.path)!=norm(w))alias.set(g.path,w);return setTimeout(()=>ok(true),60)}
+ if(same(g.path,c,g.clip)&&(!video||(g.clip&&g.clip[1]>0&&g.time!=null&&g.time>=g.clip[0]-.01&&g.time<g.clip[0]+g.clip[1]&&g.fl!==0&&fresh(g)))){const w=pathOf(c);if(g.path&&w&&loose(g.path)!=loose(w)&&norm(g.path)!=norm(w))alias.set(g.path,w);return setTimeout(()=>ok(true),60)}
  if(Date.now()-t0>3000){log('Motor başlangıcı doğrulanamadı',pathOf(c)||'','motorun bildirdiği',g.path||'');return ok(false)}setTimeout(f,20)};f()})}
 eng.on('osc',o=>{const L='/channel/1/stage/layer/10/',fg=k=>o[L+'foreground/'+k],bgp=o[L+'background/producer']?.[0];
  if(!fg('producer'))return;
@@ -135,17 +151,20 @@ eng.on('osc',o=>{const L='/channel/1/stage/layer/10/',fg=k=>o[L+'foreground/'+k]
   else if(bgp=='empty'&&(bgArmed||bg.p&&loose(bg.p)!=loose(live?.src))&&same(fgNow.path,bg.c,fg('file/clip'))){const n=bg;bg=null;bgArmed=false;
    seen(live?.src);const wasKb=live?.z?.kb;live={tok:++seq,src:pathOf(n.c),id:n.c.id,f:n.f,n:n.c.n,k:n.c.k,lab:n.c.lab,p:n.c.p,a:n.c.a,i:n.c.i||0,o:n.c.o||0,d:n.c.d||0,l:!!n.c.l,s:'play',z:n.c.z,since:Date.now()};lastT=live.i;plan.key=null;log('Yayında',live.n);
    if(wasKb||n.c.z?.kb)serial(async()=>{for(const k of kbCmds(n.c,1))await eng.cmd(k).catch(()=>{})});plan()}}
- const t=fg('file/time');const cl=fgNow.clip;if(t&&live?.k=='v'&&same(fgNow.path,live,cl)&&(!cl||t[0]>=cl[0]-.05&&t[0]<=cl[0]+cl[1]+.05)){lastT=t[0];lastTAt=Date.now();
+ const t=fg('file/time');const cl=fgNow.clip;// Aynı dosya art arda yayına verilince, ilk anlarda eski oynatmanın zamanı gelmesin
+ if(t&&live?.k=='v'&&same(fgNow.path,live,cl)&&(!cl||t[0]>=cl[0]-.05&&t[0]<=cl[0]+cl[1]+.05)&&(!cl||Math.abs(cl[0]-live.i)<.06||Date.now()-live.since>3000)){lastT=t[0];lastTAt=Date.now();
   if(live.s=='play'&&!live.l&&!bg&&Date.now()-live.since>500&&lastT>=(live.o>=live.d-.02?live.d:live.o)-1.5/fps()){live.s='end';log('Son karede',live.n);status()}}
  const n=Date.now();if(n-tickAt>=90){tickAt=n;toUi('tick',{t:live?.k=='v'?lastT:null,lv})}});
 // --- Motor durumunu okuma: 150 ms'de bir iki kanalın bilgisi sorulur
 // Ses seviyesi (sol, sağ), yayındaki canlı yayının ilerleyişi ve DeckLink çıkışının hâlâ bağlı olup olmadığı buradan okunur.
 const vol=x=>[...x.matchAll(/<volume>(-?\d+)<\/volume>/g)].slice(0,2).map(m=>+m[1]).map(a=>a>0?Math.max(0,1+20*Math.log10(a/2147483647)/60):0);
-let pvLv=[0,0],infoAt=0,dlSeen=0;
+let pvLv=[0,0],infoAt=0,dlSeen=0;const outSeen={};
 setInterval(async()=>{if(!eng.ready||levelBusy||eng.queue.length||eng.cur)return;levelBusy=true;
  try{const x=await eng.cmd('INFO 1');lv=vol(x);infoAt=Date.now();
   // Çıkış listesinde monitör kopyası dışında bir çıkış (DeckLink) var mı
-  const out=x.slice(x.indexOf('<output>'),x.indexOf('</output>'));const others=[...out.matchAll(/<port_\d+>([\s\S]*?)<\/port_\d+>/g)].filter(m=>!m[1].includes('127.0.0.1:'+MON[1])).length;if(others)dlSeen=infoAt;
+  // Çıkış listesi: her çıkışın motordaki adı (decklink, screen, ndi, system-audio; testte ffmpeg)
+  const out=x.slice(x.indexOf('<output>'),x.indexOf('</output>'));for(const m of out.matchAll(/<consumer>([^<]+)<\/consumer>/g))outSeen[m[1]]=infoAt;
+  if(outSeen[process.env.LUMEN_TEST_OUT?'ffmpeg':'decklink']==infoAt)dlSeen=infoAt;
   // Yayındaki canlı yayının ilerleyişi motorun kanal bilgisinden okunur
   if(live?.k=='r'&&live.s=='play'){const L=x.match(/<layer_10>[\s\S]*?<\/layer_10>/)?.[0]||'',fgx=L.slice(L.indexOf('<foreground>')),pth=fgx.match(/<path>([^<]*)<\/path>/)?.[1],m=fgx.match(/<time>([\d.]+)<\/time>/),t=m?+m[1]:null;
    if(pth==live.src&&t>0&&t!=rt.t&&Date.now()-live.since>800&&!/<producer>transition<\/producer>/.test(fgx.slice(0,fgx.indexOf('</foreground>')).replace(/<transition>[\s\S]*?<\/transition>/,''))){const first=rt.t<0;rt.t=t;rt.at=Date.now();if(first)rt.t0=rt.at;const d=(rt.at-rt.t0)/1000-t;if(rt.at-rt.t0<4000)rt.base=rt.base==null?d:Math.min(rt.base,d)}}
@@ -155,24 +174,37 @@ setInterval(async()=>{if(!eng.ready||levelBusy||eng.queue.length||eng.cur)return
 // --- DeckLink denetimi: saniyede bir bakılır
 // Çıkış eklenemediyse ya da motorun çıkış listesinden DeckLink kaybolduysa uyarır ve artan aralıklarla (6 sn'den 1 dakikaya kadar) yeniden bağlanmayı dener.
 // Liste denetimi, bu bilgisayarda DeckLink'in listede bir kez görülmesinden sonra devreye girer; böylece yanlış alarmla çalışan çıkışa dokunulmaz.
-let health={dl:'wait',why:''},reAt=0,reN=0,dlEver=false;
-eng.on('down',()=>{dlEver=false;dlSeen=0});
-setInterval(()=>{const n=Date.now();let h;if(dlSeen)dlEver=true;
- if(!eng.ready)h={dl:'bad',why:eng.out.why||'Yayın motoru başlatılıyor'};
+// Ekran (HDMI) ve NDI çıkışları motor açılırken kurulur; açıldıktan 6 saniye sonra listede yoksa “yanıt vermiyor” sayılır.
+let health={dl:'wait',why:'',outs:{}},reAt=0,reN=0,dlEver=false,readyAt=0;
+eng.on('down',()=>{dlEver=false;dlSeen=0;for(const k in outSeen)delete outSeen[k]});eng.on('ready',()=>{readyAt=Date.now()});
+setInterval(()=>{const n=Date.now(),O=set.out,outs={};let h;if(dlSeen)dlEver=true;
+ // DeckLink
+ let dl='off',dlWhy='',lost=0;
+ if(O.dl.on||process.env.LUMEN_TEST_OUT){
+  if(!eng.ready){dl='wait';dlWhy=eng.out.why||'Yayın motoru başlatılıyor'}
+  else if(n-infoAt>3000){dl='bad';dlWhy='Yayın motoru yanıt vermiyor'}
+  else if(!eng.out.ok){dl=eng.out.why=='çıkış bağlanıyor'?'wait':'bad';dlWhy=eng.out.why}
+  else if(dlEver&&n-dlSeen>3000){dl='bad';dlWhy='DeckLink çıkışı kayboldu';lost=n-dlSeen}
+  else dl='ok'}
+ outs.dl=dl;
+ const chk=(on,name,ok=true)=>!on?'off':!ok?'nort':!eng.ready||n-readyAt<6000?'wait':n-(outSeen[name]||0)<3000?'ok':'bad';
+ outs.hdmi=chk(O.hdmi.on&&O.hdmi.idx!=null,'screen');outs.ndi=chk(O.ndi.on,'ndi',ndiOk());
+ const bad=[['dl','DeckLink',dlWhy],['hdmi','Ekran kartından HDMI','Ekran çıkışı açılamadı'],['ndi','NDI',outs.ndi=='nort'?'NDI Runtime kurulu değil':'NDI çıkışı açılamadı']].find(([k])=>outs[k]=='bad'||outs[k]=='nort');
+ if(!eng.ready)h={dl:'wait',why:eng.out.why||'Yayın motoru başlatılıyor'};
  else if(n-infoAt>3000)h={dl:'bad',why:'Yayın motoru yanıt vermiyor'};
- else if(!eng.out.ok)h={dl:'bad',why:eng.out.why};
- else if(dlEver&&n-dlSeen>3000)h={dl:'bad',why:'DeckLink çıkışı kayboldu',lost:n-dlSeen};
+ else if(bad)h={dl:'bad',why:bad[2],out:bad[0],name:bad[1]};
  else h={dl:'ok',why:''};
- if(h.dl=='ok')reN=0;
- const retry=eng.ready&&n-infoAt<3000&&(!eng.out.ok&&eng.out.why!='çıkış bağlanıyor'||h.lost>10000);
- if(retry&&n-reAt>Math.min(60000,6000*2**reN)){reAt=n;reN++;log('DeckLink yeniden bağlanıyor',h.why);serial(()=>eng.attach())}
- delete h.lost;if(h.dl!=health.dl||h.why!=health.why){if(h.dl!=health.dl)log('DeckLink durumu',h.dl,h.why);health=h;toUi('health',health)}},1000);
+ h.outs=outs;
+ if(dl=='ok')reN=0;
+ const retry=O.dl.on&&!process.env.LUMEN_TEST_OUT&&eng.ready&&n-infoAt<3000&&(!eng.out.ok&&eng.out.why!='çıkış bağlanıyor'||lost>10000);
+ if(retry&&n-reAt>Math.min(60000,6000*2**reN)){reAt=n;reN++;log('DeckLink yeniden bağlanıyor',dlWhy);serial(()=>eng.attach())}
+ const key=JSON.stringify(h),old=JSON.stringify(health);if(key!=old){if(h.dl!=health.dl||h.why!=health.why)log('Çıkış durumu',h.dl,h.why||'');health=h;toUi('health',health)}},1000);
 
 // --- Monitörler: motorun gönderdiği JPEG kareleri ekrana iletilir (kanal başına en çok saniyede 25)
 for(const ch of [1,2]){let buf=Buffer.alloc(0),last=0;const u=dgram.createSocket({type:'udp4',reuseAddr:true});
  u.on('error',e=>log('Monitör kanalı hatası',ch,e.message));
  u.on('message',d=>{buf=buf.length?Buffer.concat([buf,d]):d;for(;;){const s0=buf.indexOf(Buffer.from([0xff,0xd8]));if(s0<0){buf=Buffer.alloc(0);break}const e=buf.indexOf(Buffer.from([0xff,0xd9]),s0+2);if(e<0){buf=buf.subarray(s0);if(buf.length>4e6)buf=Buffer.alloc(0);break}
-  const f=buf.subarray(s0,e+2);buf=buf.subarray(e+2);const n=Date.now();if(n-last>=36){last=n;toUi('mon',ch,f)}}});
+  const f=buf.subarray(s0,e+2);buf=buf.subarray(e+2);const n=Date.now();if(n-last>=36){last=n;if(!ui?.isMinimized?.())toUi('mon',ch,f)}}});
  u.bind(MON[ch],'127.0.0.1')}
 
 // --- Önizleme (2. kanal): sessizdir, hiçbir çıkışa gitmez
@@ -253,10 +285,40 @@ ipcMain.handle('pick',async()=>{const r=await dialog.showOpenDialog(ui,{title:'G
  if(r.canceled||!r.filePaths.length)return[];set.dir=path.dirname(r.filePaths[0]);write('ayarlar.json',set);return r.filePaths});
 ipcMain.handle('settings',async(e,s)=>{const old={...set};set={...set,...s};write('ayarlar.json',set);
  if(s.size)ui?.webContents.setZoomFactor(set.size=='l'?1.12:1);
- if(s.dev&&s.dev!=old.dev){eng.output=output();serial(()=>eng.attach())}
+ if(s.out){const o=s.out,ok=v=>v&&typeof v=='object';set.out={dl:{...old.out.dl,...(ok(o.dl)?o.dl:{})},hdmi:{...old.out.hdmi,...(ok(o.hdmi)?o.hdmi:{})},ndi:{...old.out.ndi,...(ok(o.ndi)?o.ndi:{})}};
+  if(!set.out.dl.on&&!set.out.hdmi.on&&!set.out.ndi.on)set.out=old.out;
+  if(set.out.hdmi.on&&set.out.hdmi.idx!=null&&set.out.hdmi.idx===mainIdx){log('Ana ekran HDMI çıkışı olarak seçilemez');set.out.hdmi.on=false}
+  write('ayarlar.json',set);
+  const J=x=>JSON.stringify(x),restart=J(old.out.hdmi)!=J(set.out.hdmi)||J(old.out.ndi)!=J(set.out.ndi);
+  if(restart){log('Çıkışlar değişti, motor yeniden başlıyor',J({hdmi:set.out.hdmi,ndi:set.out.ndi}));eng.stop();setTimeout(()=>eng.start(set.mode,output()),2000)}
+  else if(J(old.out.dl)!=J(set.out.dl)){log('DeckLink çıkışı değişti',J(set.out.dl));eng.output=output();serial(()=>eng.attach())}}
  if(s.trans&&s.trans!=old.trans||s.end&&s.end!=old.end){plan.key=null;plan()}
  if(s.mode&&s.mode!=old.mode){log('Yayın formatı değişti',s.mode);eng.stop();setTimeout(()=>eng.start(set.mode,output()),2000)}
  return set});
+// --- Çıkışlar sayfası: ekranlar, ses aygıtları, NDI
+let mainIdx=null,audioCache=null;
+const ps=cmd=>new Promise(ok=>require('child_process').execFile('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',cmd],{timeout:10000,windowsHide:true},(e,o)=>ok(e?'':String(o))));
+// Ekranlar: motor ekranları Windows'un sırasıyla (DISPLAY1, DISPLAY2…) tanır; Electron'un ekran bilgisiyle eşleştirilir
+async function screensList(){const ds=screen.getAllDisplays(),mine=ui&&!ui.isDestroyed()?screen.getDisplayMatching(ui.getBounds()).id:screen.getPrimaryDisplay().id;let L=[];
+ if(process.platform=='win32'){const o=await ps("Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Screen]::AllScreens|%{$_.DeviceName+'|'+$_.Bounds.X+'|'+$_.Bounds.Y+'|'+$_.Bounds.Width+'|'+$_.Bounds.Height+'|'+$_.Primary}");
+  for(const line of o.split(/\r?\n/)){const m=line.trim().match(/DISPLAY(\d+)\|(-?\d+)\|(-?\d+)\|(\d+)\|(\d+)\|(\w+)/i);if(!m)continue;const [x,y,w,h]=[+m[2],+m[3],+m[4],+m[5]];
+   const d=ds.find(d=>{let r=d.bounds;try{r=screen.dipToScreenRect(null,d.bounds)}catch{}return Math.abs(r.x-x)<8&&Math.abs(r.y-y)<8})||ds.find(d=>Math.round(d.bounds.width*d.scaleFactor)==w&&Math.round(d.bounds.height*d.scaleFactor)==h&&!L.some(l=>l.did==d.id));
+   L.push({idx:+m[1]-1,w,h,label:d?.label||'',did:d?.id,main:d?d.id==mine:/true/i.test(m[6])})}}
+ // Test için (yalnızca geliştirmede): ikinci bir ekran varmış gibi davran
+ if(!L.length&&process.env.LUMEN_TEST_SCREENS=='2')L=[{idx:0,w:1920,h:1080,label:'Ana ekran',main:true},{idx:1,w:1920,h:1080,label:'Deneme ekranı',main:false}];
+ if(!L.length)L=ds.map((d,i)=>({idx:i,w:Math.round(d.bounds.width*d.scaleFactor),h:Math.round(d.bounds.height*d.scaleFactor),label:d.label||'',did:d.id,main:d.id==mine}));
+ L.sort((a,b)=>a.idx-b.idx);mainIdx=L.find(l=>l.main)?.idx??null;return L.map((l,i)=>({idx:l.idx,main:l.main,name:`${i+1}. ekran${l.label?' · '+l.label:''} · ${l.w}×${l.h}`}))}
+// Ses aygıtları: motora olmayan bir aygıt adı verilince, bildiği aygıtları kayıt dosyasına yazar; oradan okunur
+async function audioList(){if(audioCache)return audioCache;if(!eng.ready)return[];
+ await serial(()=>eng.cmd('ADD 3 AUDIO DEVICE_NAME "lumen-aygit-listesi"').catch(()=>{}));await new Promise(r=>setTimeout(r,700));
+ try{const dir=path.join(DATA,'motor-kayit'),f=fs.readdirSync(dir).filter(x=>x.endsWith('.log')).map(x=>path.join(dir,x)).sort((a,b)=>fs.statSync(b).mtimeMs-fs.statSync(a).mtimeMs)[0];if(!f)return[];
+  const t=fs.readFileSync(f,'utf8').split(/\r?\n/),j=t.map((l,i)=>l.includes('-------- OpenAL Devices -------')?i:-1).filter(i=>i>=0);if(j.length<2)return[];
+  const a=j[j.length-2],b=j[j.length-1];audioCache=t.slice(a+1,b).map(l=>l.replace(/^\[[^\]]*\]\s*\[[^\]]*\]\s*/,'').replace(/^\[[^\]]*\]\s*/,'').trim()).filter(Boolean);return audioCache}catch(e){log('Ses aygıtları okunamadı',e.message);return[]}}
+ipcMain.handle('outs',async(e,rescan)=>{if(rescan)audioCache=null;const [scr,aud]=await Promise.all([screensList(),audioList()]);return {screens:scr,audio:aud,ndi:ndiOk(),outs:set.out}});
+// Dene: hiçbir şey yayında değilken bütün açık çıkışlara 5 saniye renk çubuğu gönderir, sonra açılıştaki görüntüye döner
+ipcMain.handle('outTest',()=>{if(live&&live.id!='s1'&&live.id!='s2')return false;play(SRC.s1,null);const tok=seq;setTimeout(()=>{if(live?.id=='s1')play(set.start=='bars'?SRC.s1:SRC.s2,null)},5000);return true});
+ipcMain.on('feedView',(e,v)=>feeds.setVisible(v));
+ipcMain.on('openNdi',()=>shell.openExternal('https://ndi.video/tools/'));
 ipcMain.on('logs',()=>{const f=path.join(DATA,'gunluk.txt');shell.openPath(fs.existsSync(f)?f:DATA)});
 
 // --- Güncellemeler: GitHub'daki sürümlere açılışta ve 6 saatte bir bakılır.

@@ -20,3 +20,7 @@ CasparCG and FFmpeg are GPL-licensed. The source code for the binaries in the in
 Lumen Playout, CasparCG ve MediaMTX’i ayrı programlar olarak çalıştırır ve onlarla yerel ağ bağlantısı üzerinden konuşur; bu programların koduna değişiklik yapılmamıştır.
 
 Lumen Playout runs CasparCG and MediaMTX as separate programs and communicates with them over local network connections; their code has not been modified.
+
+NDI® Vizrt NDI AB’nin tescilli markasıdır. Lumen Playout NDI kütüphanesini içermez; NDI çıkışı yalnızca kullanıcı NDI Runtime’ı (https://ndi.video) kendisi kurarsa çalışır.
+
+NDI® is a registered trademark of Vizrt NDI AB. Lumen Playout does not bundle the NDI library; the NDI output works only if the user installs the NDI Runtime (https://ndi.video) themselves.

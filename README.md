@@ -15,18 +15,22 @@ Lumen Playout; videoları, fotoğrafları ve ajansların canlı yayınlarını (
 ### Neler yapar
 
 - **Önizleme ve yayın ekranları:** Listede tıkladığın şey solda sessizce önizlemeye gelir; ortadaki düğmeyle ya da **Alt + Space** ile yayına verirsin. İki ekran da doğrudan yayın motorundan beslenir.
-- **Klasörler:** İç içe klasörler, sürükle-bırak, sıralama, çoklu seçim, kopyala-yapıştır, geri al.
+- **Klasörler:** Bütün klasörlerde arama, sürükle-bırak, sıralama, çoklu seçim, kopyala-yapıştır, geri al. İstenirse Ayarlar’dan klasör içinde klasör açılabilir.
+- **Çıkışlar:** DeckLink kartı, ekran kartının HDMI çıkışı ve NDI (ağ üzerinden). Birden fazlası aynı anda açılabilir.
 - **Dosyalar kopyalanmaz:** Masaüstünde, diskte ya da ağdaki bir server’da, bulundukları yerden oynatılır. Bulunamayan dosyalar işaretlenir ve yayında atlanır.
 - **Video:** In/Out, Loop, sıradakine kesintisiz geçiş, Kesme ya da Yumuşak geçiş, kalan süre uyarısı.
 - **Fotoğraf:** Sığdır, Doldur, yakınlaştırma, konumlandırma, bulanık kenar, yavaş yakınlaşma.
 - **Canlı yayınlar:** 8 kutu. Her ajans yayınına tek bağlantı kurulur; kutu, önizleme ve yayın aynı bağlantıdan beslenir. Kopma olursa son kare ekranda tutulur, bağlantı gelince haber verilir.
-- **Denetim:** DeckLink çıkışı ve yayın sesi sürekli izlenir; sorun olursa yayın ekranında uyarı çıkar.
+- **Denetim:** Açık çıkışlar ve yayın sesi sürekli izlenir; sorun olursa yayın ekranında uyarı çıkar.
 - **Güncellemeler:** Yeni sürüm olup olmadığına kendisi bakar, ama sen onaylamadan hiçbir şey indirmez ve kurmaz.
 
 ### Gereksinimler
 
 - Windows 10 ya da 11 (64 bit)
-- Blackmagic DeckLink kartı ve [Blackmagic Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback) sürücüsü
+- Çıkış için bunlardan en az biri:
+  - Blackmagic DeckLink kartı ve [Blackmagic Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback) sürücüsü
+  - HDMI için ikinci bir ekran çıkışı ve OpenGL 4.5 destekleyen ekran kartı sürücüsü (ATEM’e bağlıyorsan Windows’ta o ekranın yenileme hızını 50 Hz yap)
+  - NDI için ücretsiz [NDI Runtime](https://ndi.video/tools/)
 - Önerilen: 4 çekirdekli işlemci, 8 GB bellek, DirectX 11 destekli ekran kartı
 
 ### Kurulum
@@ -78,18 +82,22 @@ Lumen Playout puts videos, photos and live agency feeds (RTMP / SRT) on air over
 ### Features
 
 - **Preview and program monitors:** Clicking an item loads it into the silent preview on the left; the big button in the middle or **Alt + Space** takes it to air. Both monitors are fed directly by the playout engine.
-- **Folders:** Nested folders, drag and drop, sorting, multi-select, copy and paste, undo.
+- **Folders:** Search across all folders, drag and drop, sorting, multi-select, copy and paste, undo. Nested folders can be turned on in Settings.
+- **Outputs:** Blackmagic DeckLink, the graphics card’s HDMI output, and NDI (over the network). Several can run at once.
 - **No file copying:** Media plays from where it is: the desktop, a local disk or a network server. Missing files are marked and skipped on air.
 - **Video:** In/Out points, loop, seamless auto-advance, cut or mix transitions, countdown warning.
 - **Photos:** Fit, fill, zoom, positioning, blurred edges, slow zoom (Ken Burns).
 - **Live feeds:** 8 slots. Each agency feed is pulled once and shared locally by the slot, the preview and the program output. If a feed drops, the last frame is held and you are told when it is back.
-- **Monitoring:** The DeckLink output and program audio are checked continuously, with a warning on the program monitor if something goes wrong.
+- **Monitoring:** Enabled outputs and program audio are checked continuously, with a warning on the program monitor if something goes wrong.
 - **Updates:** Lumen Playout checks for new versions, but never downloads or installs anything without your approval.
 
 ### Requirements
 
 - Windows 10 or 11 (64-bit)
-- A Blackmagic DeckLink card with the [Blackmagic Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback) driver
+- At least one output:
+  - A Blackmagic DeckLink card with the [Blackmagic Desktop Video](https://www.blackmagicdesign.com/support/family/capture-and-playback) driver
+  - For HDMI, a second display output and a graphics driver with OpenGL 4.5 (set that display to 50 Hz in Windows if it feeds an ATEM)
+  - For NDI, the free [NDI Runtime](https://ndi.video/tools/)
 - Recommended: quad-core CPU, 8 GB RAM, DirectX 11 capable graphics
 
 ### Installation
